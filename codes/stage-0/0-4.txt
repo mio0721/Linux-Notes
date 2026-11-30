@@ -1,0 +1,9 @@
+# 0.4 读终端输出，保留可复现实验记录
+# 在 Ubuntu Bash 中逐行实验
+lab=$(mktemp -d)
+ls "$lab/sample" 2> "$lab/error.log"
+printf 'status=%s\n' "$?"
+cat "$lab/error.log"
+touch "$lab/sample"
+ls "$lab/sample"
+printf 'status=%s\n' "$?"

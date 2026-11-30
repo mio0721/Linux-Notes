@@ -1,0 +1,5 @@
+# 0.1 从树莓派认识嵌入式 Linux
+# 在 Ubuntu Bash 中逐行实验
+uname -sr
+cat /etc/os-release
+ps -p 1 -o pid,comm

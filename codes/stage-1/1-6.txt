@@ -1,0 +1,7 @@
+# 1.6 分区、文件系统与挂载点
+# 在 Ubuntu Bash 中逐行实验
+lsblk -f
+findmnt -T /
+findmnt -T /tmp
+findmnt -T /proc
+df -h / /tmp

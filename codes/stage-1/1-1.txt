@@ -1,0 +1,7 @@
+# 1.1 沿目录树寻找系统信息
+# 在 Ubuntu Bash 中逐行实验
+ls -ld /etc /dev /proc /sys
+ls -l /dev/null /etc/os-release
+cat /proc/uptime
+ls /sys/class/net
+cat /proc/uptime

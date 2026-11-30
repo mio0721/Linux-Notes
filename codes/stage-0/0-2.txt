@@ -1,0 +1,6 @@
+# 0.2 分清 VMware、WSL2、QEMU 与实机
+# 在 Ubuntu Bash 中逐行实验
+hostname
+uname -m
+uname -r
+systemd-detect-virt

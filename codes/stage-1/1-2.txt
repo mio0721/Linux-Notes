@@ -1,0 +1,12 @@
+# 1.2 用户、用户组与权限位
+# 在 Ubuntu Bash 中逐行实验
+lab=$(mktemp -d)
+cd "$lab"
+id
+printf '#!/bin/sh\necho hello\n' > hello
+chmod 644 hello
+ls -l hello
+./hello
+chmod u+x hello
+ls -l hello
+./hello

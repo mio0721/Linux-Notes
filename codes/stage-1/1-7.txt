@@ -1,0 +1,8 @@
+# 1.7 用管道和日志定位第一条错误
+# 在 Ubuntu Bash 中逐行实验
+lab=$(mktemp -d)
+printf '%s\n' 'INFO init' 'ERROR config missing' 'WARN retry' > "$lab/boot.log"
+grep -n -C 1 ERROR "$lab/boot.log"
+ls "$lab/missing" > "$lab/out" 2> "$lab/err"
+wc -c "$lab/out" "$lab/err"
+cat "$lab/boot.log" | grep WARN

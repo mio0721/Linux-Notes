@@ -1,0 +1,8 @@
+# 0.3 建立 Ubuntu 实验工作区
+# 在 Ubuntu Bash 中逐行实验
+mkdir -p ~/linux-lab/{src,build,logs}
+cd ~/linux-lab
+pwd
+ls -d */
+df -h .
+command -v gcc make

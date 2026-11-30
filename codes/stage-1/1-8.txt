@@ -1,0 +1,7 @@
+# 1.8 沿接口、地址和路由理解 SSH
+# 在 Ubuntu Bash 中逐行实验
+ip -br link
+ip -br addr
+ip route
+ss -ltn
+ssh -V

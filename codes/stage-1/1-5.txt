@@ -1,0 +1,5 @@
+# 1.5 软件包、依赖与模拟安装
+# 在 Ubuntu Bash 中逐行实验
+dpkg-query -S /usr/bin/ls
+apt-cache depends tree
+apt-get -s install tree

@@ -1,0 +1,6 @@
+# 1.4 从 PID 1 看 systemd 服务
+# 在 Ubuntu Bash 中逐行实验
+ps -p 1 -o comm=
+systemctl list-units --type=service --state=running --no-pager
+systemctl status systemd-journald.service --no-pager
+systemctl is-enabled systemd-journald.service
