@@ -1,0 +1,37 @@
+# 分环境实验工作簿，先阅读课程，不要整份作为无人值守脚本运行
+# 先完成 4.7。宿主需要 openssh-client，来宾启用 Dropbear。实验私钥只保留在宿主，不进入镜像。
+
+# Ubuntu 终端变量
+LAB="$HOME/linux-lab/stage-4"
+BR_SRC="$LAB/buildroot-2025.02.20"
+BR_OUT="$LAB/br-out"
+JOBS=2
+
+# 配置动作：启用 Dropbear；System configuration 中 overlay 路径填 $(BR2_EXTERNAL_LAB_PATH)/board/overlay。
+
+# Ubuntu：建立单独的实验认证入口。
+mkdir -p "$LAB/ssh" "$LAB/external/board/overlay/root/.ssh"
+if [ ! -e "$LAB/ssh/id_ed25519" ]; then ssh-keygen -t ed25519 -f "$LAB/ssh/id_ed25519" -N ''; fi
+cp "$LAB/ssh/id_ed25519.pub" "$LAB/external/board/overlay/root/.ssh/authorized_keys"
+chmod 700 "$LAB/external/board/overlay/root/.ssh"
+chmod 600 "$LAB/external/board/overlay/root/.ssh/authorized_keys"
+
+# Ubuntu：启用 Dropbear 和 overlay。
+make -C "$BR_SRC" O="$BR_OUT" BR2_EXTERNAL="$LAB/external" menuconfig
+make -C "$BR_SRC" O="$BR_OUT" BR2_EXTERNAL="$LAB/external" -j"$JOBS"
+
+# Ubuntu：启动带本机转发的系统。
+qemu-system-aarch64 -M virt -cpu cortex-a53 -m 512 -smp 1 -nographic \
+  -kernel "$BR_OUT/images/Image" \
+  -append "rootwait root=/dev/vda console=ttyAMA0" \
+  -netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22 -device virtio-net-device,netdev=n0 \
+  -drive file="$BR_OUT/images/rootfs.ext4",if=none,format=raw,id=rootdisk \
+  -device virtio-blk-device,drive=rootdisk
+
+# 来宾：检查虚拟网络与监听。
+ip addr show eth0
+ip route
+netstat -lnt
+
+# Ubuntu：从第二个宿主终端登录。
+ssh -p 2222 -i "$LAB/ssh/id_ed25519" root@127.0.0.1

@@ -1,0 +1,20 @@
+# 分环境实验工作簿，先阅读课程，不要整份作为无人值守脚本运行
+# 沿用 4.1 的配置和输出目录；不重复加载 defconfig，避免覆盖已有定制。
+
+# Ubuntu 终端变量
+LAB="$HOME/linux-lab/stage-4"
+BR_SRC="$LAB/buildroot-2025.02.20"
+BR_OUT="$LAB/br-out"
+JOBS=2
+
+# 观察配置：查看 Target options 的 AArch64、Toolchain 的 C 库、System configuration 的 BusyBox init，以及 Filesystem images 的 ext4 输出。
+
+# Ubuntu：观察系统配置。
+make -C "$BR_SRC" O="$BR_OUT" menuconfig
+
+# Ubuntu：构建完整镜像。
+make -C "$BR_SRC" O="$BR_OUT" -j"$JOBS"
+
+# Ubuntu：检查交付结果。
+ls -lh "$BR_OUT/images"
+file "$BR_OUT/images/rootfs.ext4"

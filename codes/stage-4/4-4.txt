@@ -1,0 +1,29 @@
+# 分环境实验工作簿，先阅读课程，不要整份作为无人值守脚本运行
+# 先完成 4.3。宿主命令启动 QEMU，来宾命令在登录后执行。教学基础镜像的本地串口通常使用 root 登录。
+
+# Ubuntu 终端变量
+LAB="$HOME/linux-lab/stage-4"
+BR_SRC="$LAB/buildroot-2025.02.20"
+BR_OUT="$LAB/br-out"
+JOBS=2
+
+# Ubuntu：启动完整系统。
+qemu-system-aarch64 -M virt -cpu cortex-a53 -m 512 -smp 1 -nographic \
+  -kernel "$BR_OUT/images/Image" \
+  -append "rootwait root=/dev/vda console=ttyAMA0" \
+  -netdev user,id=n0 -device virtio-net-device,netdev=n0 \
+  -drive file="$BR_OUT/images/rootfs.ext4",if=none,format=raw,id=rootdisk \
+  -device virtio-blk-device,drive=rootdisk
+
+# 来宾：检查架构和 init。
+uname -m
+cat /proc/1/comm
+
+# 来宾：检查根挂载和参数。
+mount
+cat /proc/cmdline
+
+# 来宾：验证写入并关机。
+printf 'first boot ok\n' > /tmp/first-boot.txt
+cat /tmp/first-boot.txt
+poweroff

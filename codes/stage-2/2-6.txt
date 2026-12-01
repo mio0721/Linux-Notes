@@ -1,0 +1,18 @@
+# Ubuntu 22.04 Bash；先阅读课程工具条件
+mkdir -p ~/linux-lab/stage-2/2-6
+cd ~/linux-lab/stage-2/2-6
+cat > hello.c <<'EOF'
+#include <stdio.h>
+
+int main(void)
+{
+    puts("hello Linux");
+    return 0;
+}
+EOF
+
+gcc -dumpmachine
+aarch64-linux-gnu-gcc -dumpmachine
+aarch64-linux-gnu-gcc -Wall -Wextra hello.c -o hello-arm64
+file hello-arm64
+aarch64-linux-gnu-readelf -l hello-arm64

@@ -1,0 +1,20 @@
+# Ubuntu 22.04 Bash；同一终端顺序执行，包含预期失败
+lab=$(mktemp -d)
+cd "$lab"
+touch alpha.txt beta.txt
+name='blue sky'
+emit() {
+    printf 'ok\n'
+    printf 'bad\n' >&2
+}
+
+printf '<%s>\n' "$name"
+printf '<%s>\n' $name
+printf '<%s>\n' *.txt
+ls "$lab/missing" > "$lab/out" 2> "$lab/err"
+printf 'status=%s\n' "$?"
+cat "$lab/err"
+printf '%s\n' 'INFO start' 'ERROR config' | grep ERROR
+emit > first.log 2>&1
+emit 2>&1 > second.log
+cat first.log second.log

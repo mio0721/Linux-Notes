@@ -1,0 +1,4 @@
+# Ubuntu 22.04 观察命令，先阅读课程环境说明
+command -v busybox
+busybox --list
+busybox echo hello

@@ -1,0 +1,59 @@
+# Ubuntu Bash；先阅读课程中的环境和预期失败说明
+mkdir -p ~/linux-lab/stage-2/2-8
+cd ~/linux-lab/stage-2/2-8
+cat > stats.h <<'EOF'
+#ifndef STATS_H
+#define STATS_H
+#include <stddef.h>
+int average_samples(const int *values, size_t count, double *result);
+#endif
+EOF
+cat > stats.c <<'EOF'
+#include "stats.h"
+
+int average_samples(const int *values, size_t count, double *result)
+{
+    if (values == NULL || result == NULL || count == 0) {
+        return -1;
+    }
+    double total = 0.0;
+    for (size_t i = 0; i < count; ++i) {
+        total += values[i];
+    }
+    *result = total / count;
+    return 0;
+}
+EOF
+cat > main.c <<'EOF'
+#include <stdio.h>
+#include <string.h>
+#include "stats.h"
+
+int main(int argc, char **argv)
+{
+    int samples[] = {20, 22, 24};
+    size_t count = sizeof(samples) / sizeof(samples[0]);
+    if (argc > 1 && strcmp(argv[1], "empty") == 0) {
+        count = 0;
+    }
+    double average = 0.0;
+    if (average_samples(samples, count, &average) != 0) {
+        fprintf(stderr, "error: no valid samples\n");
+        return 2;
+    }
+    char message[64];
+    int written = snprintf(message, sizeof(message),
+                           "count=%zu average=%.1f", count, average);
+    if (written < 0 || (size_t)written >= sizeof(message)) {
+        fprintf(stderr, "error: output buffer too small\n");
+        return 3;
+    }
+    puts(message);
+    return 0;
+}
+EOF
+
+gcc -Wall -Wextra -g main.c stats.c -o sampler
+./sampler
+./sampler empty
+printf 'status=%s\n' "$?"

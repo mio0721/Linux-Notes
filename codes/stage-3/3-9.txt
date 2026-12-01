@@ -1,0 +1,37 @@
+# Ubuntu Bash；先阅读课程中的环境和预期失败说明
+mkdir -p ~/linux-lab/stage-3/3-9
+cd ~/linux-lab/stage-3/3-9
+cat > image-map.txt <<'EOF'
+boot/Image       -> Linux kernel
+boot/board.dtb   -> hardware description
+boot/initramfs.cpio -> optional early userspace
+root/sbin/init   -> final root init entry
+root/bin/app     -> application
+root/etc/app.conf -> application configuration
+EOF
+cat > boot-ok.log <<'EOF'
+[firmware] boot medium selected
+[loader] Image and board.dtb loaded
+[kernel] Linux started
+[kernel] root filesystem mounted
+[init] startup script running
+[app] config loaded; sampling started
+EOF
+cat > boot-root-fail.log <<'EOF'
+[loader] Image and board.dtb loaded
+[kernel] Linux started
+[kernel] storage device detected
+[kernel] ERROR: requested root device unavailable
+[kernel] unable to mount root filesystem
+EOF
+cat > boot-app-fail.log <<'EOF'
+[kernel] root filesystem mounted
+[init] startup script running
+[app] ERROR: /etc/app.conf missing
+[init] application exited with status 2
+EOF
+
+cat image-map.txt
+cat boot-ok.log
+grep -n -C 1 ERROR boot-root-fail.log
+grep -n -C 1 ERROR boot-app-fail.log

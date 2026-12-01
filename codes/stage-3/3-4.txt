@@ -1,0 +1,3 @@
+# Ubuntu 22.04 观察命令，先阅读课程环境说明
+ls -d /sys/firmware/devicetree/base
+tr -d '\000' < /sys/firmware/devicetree/base/model

@@ -1,0 +1,51 @@
+# 分环境实验工作簿，先阅读课程，不要整份作为无人值守脚本运行
+# 先完成 4.7，并按 4.8 设置 overlay。新脚本通过本课文件准备创建，再设置执行位。
+
+# Ubuntu 终端变量
+LAB="$HOME/linux-lab/stage-4"
+BR_SRC="$LAB/buildroot-2025.02.20"
+BR_OUT="$LAB/br-out"
+JOBS=2
+
+# Ubuntu 文件准备
+mkdir -p "$LAB/external/board/overlay/etc/init.d"
+cat > "$LAB/external/board/overlay/etc/init.d/S99sampler" <<'EOF'
+#!/bin/sh
+PIDFILE=/var/run/sampler.pid
+PROGRAM=/usr/bin/sampler
+LOG=/var/log/sampler.log
+case "$1" in
+    start)
+        mkdir -p /var/run "$(dirname "$LOG")"
+        start-stop-daemon -S -b -m -p "$PIDFILE" -x "$PROGRAM" -- --loop "$LOG"
+        ;;
+    stop)
+        start-stop-daemon -K -p "$PIDFILE" -x "$PROGRAM"
+        status=$?
+        if [ "$status" -eq 0 ]; then rm -f "$PIDFILE"; fi
+        exit "$status"
+        ;;
+    restart)
+        "$0" stop || exit $?
+        sleep 1
+        "$0" start
+        ;;
+    *) echo "usage: $0 {start|stop|restart}" >&2; exit 2 ;;
+esac
+EOF
+
+# Ubuntu：交付可执行启动脚本。
+chmod 755 "$LAB/external/board/overlay/etc/init.d/S99sampler"
+make -C "$BR_SRC" O="$BR_OUT" BR2_EXTERNAL="$LAB/external" -j"$JOBS"
+
+# 来宾：新镜像启动后核对结果。
+cat /var/run/sampler.pid
+cat /var/log/sampler.log
+
+# 来宾：请求停止。
+/etc/init.d/S99sampler stop
+
+# 来宾：重新启动并验证追加。
+/etc/init.d/S99sampler start
+sleep 6
+cat /var/log/sampler.log

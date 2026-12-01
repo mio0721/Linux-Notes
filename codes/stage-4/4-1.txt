@@ -1,0 +1,31 @@
+# 分环境实验工作簿，先阅读课程，不要整份作为无人值守脚本运行
+# Ubuntu 22.04，在 Linux 文件系统下构建，例如 ~/linux-lab。先检查磁盘空间，预留数十 GB；初次构建会下载大量源码。以普通用户构建，JOBS=2 起步。
+
+# Ubuntu 终端变量
+LAB="$HOME/linux-lab/stage-4"
+BR_SRC="$LAB/buildroot-2025.02.20"
+BR_OUT="$LAB/br-out"
+JOBS=2
+
+# Ubuntu：安装宿主依赖与交叉开发工具。
+sudo apt update
+sudo apt install build-essential bc bison flex libssl-dev libncurses-dev python3 rsync cpio unzip wget file patch perl gzip bzip2 xz-utils qemu-system-arm gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+
+# Ubuntu：取得固定版本。
+mkdir -p "$LAB"
+cd "$LAB"
+wget -nc https://buildroot.org/downloads/buildroot-2025.02.20.tar.xz
+if [ ! -d "$BR_SRC" ]; then tar -xf buildroot-2025.02.20.tar.xz; fi
+
+# Ubuntu：确认虚拟平台可用。
+qemu-system-aarch64 -machine help | grep virt
+
+# Ubuntu：载入配套配置。
+make -C "$BR_SRC" O="$BR_OUT" qemu_aarch64_virt_defconfig
+
+# Ubuntu：准备内核和它的构建依赖。
+make -C "$BR_SRC" O="$BR_OUT" -j"$JOBS" linux
+
+# Ubuntu：检查内核产物。
+test -s "$BR_OUT/images/Image"
+file "$BR_OUT/images/Image"

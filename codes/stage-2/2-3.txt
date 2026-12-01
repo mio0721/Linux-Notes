@@ -1,0 +1,33 @@
+# Ubuntu 22.04 Bash；先阅读课程工具条件
+mkdir -p ~/linux-lab/stage-2/2-3
+cd ~/linux-lab/stage-2/2-3
+cat > mathdemo.h <<'EOF'
+int add(int a, int b);
+EOF
+cat > mathdemo.c <<'EOF'
+#include "mathdemo.h"
+
+int add(int a, int b)
+{
+    return a + b;
+}
+EOF
+cat > main.c <<'EOF'
+#include <stdio.h>
+#include "mathdemo.h"
+
+int main(void)
+{
+    printf("%d\n", add(2, 3));
+    return 0;
+}
+EOF
+
+gcc -c mathdemo.c -o mathdemo.o
+ar rcs libmathdemo.a mathdemo.o
+gcc main.c ./libmathdemo.a -o app_archive
+gcc -fPIC -shared mathdemo.c -o libmathdemo.so
+gcc main.c -L. -lmathdemo -Wl,-rpath,'$ORIGIN' -o app_shared
+./app_archive
+./app_shared
+readelf -d app_shared

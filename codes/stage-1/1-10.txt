@@ -1,0 +1,28 @@
+# Ubuntu 22.04 Bash；同一终端顺序执行，包含预期失败
+lab=$(mktemp -d)
+cd "$lab"
+cat > memory_demo.py <<'EOF'
+from pathlib import Path
+
+def snapshot(label):
+    print(label)
+    for line in Path("/proc/self/status").read_text().splitlines():
+        if line.startswith(("VmSize:", "VmRSS:")):
+            print(line)
+
+snapshot("before")
+payload = bytearray(8 * 1024 * 1024)
+for offset in range(0, len(payload), 4096):
+    payload[offset] = 1
+print("bytes=" + str(len(payload)))
+snapshot("after")
+EOF
+
+python3 memory_demo.py
+grep -E '\[heap\]|\[stack\]' /proc/$$/maps
+exec 3> "$lab/session.log"
+printf 'sample=42\n' >&3
+ls -l /proc/$$/fd/3
+cat "$lab/session.log"
+exec 3>&-
+cat "$lab/session.log"

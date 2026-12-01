@@ -1,0 +1,21 @@
+# 分环境实验工作簿，先阅读课程，不要整份作为无人值守脚本运行
+# 已经完成基础构建，本课只读观察。
+
+# Ubuntu 终端变量
+LAB="$HOME/linux-lab/stage-4"
+BR_SRC="$LAB/buildroot-2025.02.20"
+BR_OUT="$LAB/br-out"
+JOBS=2
+
+# Ubuntu：观察顶层目录。
+ls "$BR_OUT"
+
+# Ubuntu：查看目标开发 sysroot。
+readlink -f "$BR_OUT/staging"
+
+# Ubuntu：区分宿主工具和目标程序。
+find "$BR_OUT/host/bin" -maxdepth 1 -name '*-gcc'
+file "$BR_OUT/target/bin/busybox"
+
+# Ubuntu：比较空间占用。
+du -sh "$BR_OUT"/{build,host,target,images}

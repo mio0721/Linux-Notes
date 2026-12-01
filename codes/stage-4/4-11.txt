@@ -1,0 +1,35 @@
+# 分环境实验工作簿，先阅读课程，不要整份作为无人值守脚本运行
+# 以 4.10 的 BR_RO_OUT 为当前基线。保存固定源码归档和 external 整棵树；实验私钥不纳入项目归档。
+
+# Ubuntu 终端变量
+LAB="$HOME/linux-lab/stage-4"
+BR_SRC="$LAB/buildroot-2025.02.20"
+BR_OUT="$LAB/br-out"
+JOBS=2
+
+# Ubuntu：保存最终配置。
+BR_RO_OUT="$LAB/br-out-ro"
+make -C "$BR_SRC" O="$BR_RO_OUT" BR2_EXTERNAL="$LAB/external" savedefconfig BR2_DEFCONFIG="$LAB/external/board/baseline_defconfig"
+
+# Ubuntu：记录配置与产物身份。
+mkdir -p "$LAB/baseline"
+cp "$BR_RO_OUT/.config" "$LAB/baseline/buildroot.config"
+sha256sum "$BR_RO_OUT/images/Image" "$BR_RO_OUT/images/rootfs.ext4" > "$LAB/baseline/SHA256SUMS"
+qemu-system-aarch64 --version > "$LAB/baseline/qemu-version.txt"
+
+# Ubuntu：归档输入与源码身份。
+tar -C "$LAB" -cJf "$LAB/baseline/project-inputs.tar.xz" external
+sha256sum "$LAB/buildroot-2025.02.20.tar.xz" > "$LAB/baseline/source-SHA256SUMS"
+
+# Ubuntu：在新输出恢复配置。
+BR_REPRO="$LAB/br-out-repro"
+if [ -e "$BR_REPRO/.config" ]; then printf '请选择新的 BR_REPRO 目录\n'; else make -C "$BR_SRC" O="$BR_REPRO" BR2_EXTERNAL="$LAB/external" BR2_DEFCONFIG="$LAB/external/board/baseline_defconfig" defconfig; fi
+
+# Ubuntu：独立构建镜像。
+make -C "$BR_SRC" O="$BR_REPRO" BR2_EXTERNAL="$LAB/external" -j"$JOBS"
+
+# 来宾：使用新镜像重做验收。
+uname -m
+cat /proc/1/comm
+mount
+cat /data/samples.log

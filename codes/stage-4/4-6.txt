@@ -1,0 +1,23 @@
+# 分环境实验工作簿，先阅读课程，不要整份作为无人值守脚本运行
+# 先使用基础配置，本课不引入外部树。新输出目录应事先不存在配置。
+
+# Ubuntu 终端变量
+LAB="$HOME/linux-lab/stage-4"
+BR_SRC="$LAB/buildroot-2025.02.20"
+BR_OUT="$LAB/br-out"
+JOBS=2
+
+# Ubuntu：保存配置差异。
+mkdir -p "$LAB/board"
+make -C "$BR_SRC" O="$BR_OUT" savedefconfig BR2_DEFCONFIG="$LAB/board/base_defconfig"
+
+# Ubuntu：重建一个包并更新镜像。
+make -C "$BR_SRC" O="$BR_OUT" busybox-rebuild
+make -C "$BR_SRC" O="$BR_OUT" -j"$JOBS"
+
+# Ubuntu：在独立目录恢复配置。
+BR_FRESH="$LAB/br-out-fresh"
+if [ -e "$BR_FRESH/.config" ]; then printf '请选择新的 BR_FRESH 目录\n'; else make -C "$BR_SRC" O="$BR_FRESH" BR2_DEFCONFIG="$LAB/board/base_defconfig" defconfig; fi
+
+# Ubuntu：完整构建独立结果。
+make -C "$BR_SRC" O="$BR_FRESH" -j"$JOBS"

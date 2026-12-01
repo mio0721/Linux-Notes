@@ -101,3 +101,23 @@ document.querySelectorAll('.command-dialog').forEach(dialog => {
         event.clientY < bounds.top || event.clientY > bounds.bottom) dialog.close();
   });
 });
+
+document.querySelectorAll('.explanation-hint').forEach(hint => {
+  const button = hint.querySelector('button');
+  button.addEventListener('click', () => {
+    const isOpen = hint.classList.contains('is-open');
+    document.querySelectorAll('.explanation-hint.is-open').forEach(item => item.classList.remove('is-open'));
+    if (!isOpen) hint.classList.add('is-open');
+  });
+});
+document.addEventListener('click', event => {
+  if (!event.target.closest('.explanation-hint')) {
+    document.querySelectorAll('.explanation-hint.is-open').forEach(item => item.classList.remove('is-open'));
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    document.querySelectorAll('.explanation-hint.is-open').forEach(item => item.classList.remove('is-open'));
+    if (document.activeElement.closest('.explanation-hint')) document.activeElement.blur();
+  }
+});

@@ -1,0 +1,82 @@
+# 分环境实验工作簿，先阅读课程，不要整份作为无人值守脚本运行
+# 先正常关闭 QEMU。使用新的 BR_RO_OUT 构建，本课关闭 Dropbear 并用串口验收。宿主需要 e2fsprogs 提供 mkfs.ext4。
+
+# Ubuntu 终端变量
+LAB="$HOME/linux-lab/stage-4"
+BR_SRC="$LAB/buildroot-2025.02.20"
+BR_OUT="$LAB/br-out"
+JOBS=2
+
+# Ubuntu 文件准备
+mkdir -p "$LAB/external/board/overlay/etc"
+cat > "$LAB/external/board/overlay/etc/fstab" <<'EOF'
+/dev/root / auto ro,noauto 0 1
+proc /proc proc defaults 0 0
+sysfs /sys sysfs defaults 0 0
+devpts /dev/pts devpts defaults,gid=5,mode=620,ptmxmode=0666 0 0
+tmpfs /dev/shm tmpfs mode=1777 0 0
+tmpfs /tmp tmpfs mode=1777 0 0
+tmpfs /run tmpfs mode=0755,nosuid,nodev 0 0
+/dev/vdb /data ext4 defaults 0 0
+EOF
+mkdir -p "$LAB/external/board/overlay/etc"
+cat > "$LAB/external/board/overlay/etc/inittab" <<'EOF'
+::sysinit:/bin/mount -t proc proc /proc
+::sysinit:/bin/mkdir -p /dev/pts /dev/shm
+::sysinit:/bin/mount -a
+::sysinit:/bin/mkdir -p /run/lock/subsys
+::sysinit:/bin/hostname -F /etc/hostname
+::sysinit:/etc/init.d/rcS
+ttyAMA0::respawn:/sbin/getty -L ttyAMA0 115200 vt100
+::shutdown:/etc/init.d/rcK
+::shutdown:/bin/umount -a -r
+EOF
+mkdir -p "$LAB/external/board/overlay/etc/init.d"
+cat > "$LAB/external/board/overlay/etc/init.d/S99sampler" <<'EOF'
+#!/bin/sh
+PIDFILE=/var/run/sampler.pid
+PROGRAM=/usr/bin/sampler
+LOG=/data/samples.log
+case "$1" in
+    start)
+        mkdir -p /var/run "$(dirname "$LOG")"
+        start-stop-daemon -S -b -m -p "$PIDFILE" -x "$PROGRAM" -- --loop "$LOG"
+        ;;
+    stop)
+        start-stop-daemon -K -p "$PIDFILE" -x "$PROGRAM"
+        status=$?
+        if [ "$status" -eq 0 ]; then rm -f "$PIDFILE"; fi
+        exit "$status"
+        ;;
+    restart)
+        "$0" stop || exit $?
+        sleep 1
+        "$0" start
+        ;;
+    *) echo "usage: $0 {start|stop|restart}" >&2; exit 2 ;;
+esac
+EOF
+mkdir -p "$LAB/external/board/overlay/data"
+chmod 755 "$LAB/external/board/overlay/etc/init.d/S99sampler"
+
+# 配置与权限：执行 chmod 755 "$LAB/external/board/overlay/etc/init.d/S99sampler"；本课 overlay 提供明确不执行根盘 remount,rw 的 inittab；关闭 Dropbear，保留 BusyBox init、sampler 和外部 overlay。
+
+# Ubuntu：仅在不存在时创建实验数据镜像。
+if [ ! -e "$LAB/data.ext4" ]; then truncate -s 32M "$LAB/data.ext4" && mkfs.ext4 -F "$LAB/data.ext4"; else printf 'reusing existing data.ext4\n'; fi
+
+# Ubuntu：准备独立只读配置。
+BR_RO_OUT="$LAB/br-out-ro"
+make -C "$BR_SRC" O="$BR_OUT" BR2_EXTERNAL="$LAB/external" savedefconfig BR2_DEFCONFIG="$LAB/external/board/app_defconfig"
+make -C "$BR_SRC" O="$BR_RO_OUT" BR2_EXTERNAL="$LAB/external" BR2_DEFCONFIG="$LAB/external/board/app_defconfig" defconfig
+make -C "$BR_SRC" O="$BR_RO_OUT" BR2_EXTERNAL="$LAB/external" menuconfig
+
+# Ubuntu：构建只读版本。
+make -C "$BR_SRC" O="$BR_RO_OUT" BR2_EXTERNAL="$LAB/external" -j"$JOBS"
+
+# Ubuntu：连接只读根盘和可写数据盘。
+qemu-system-aarch64 -M virt -cpu cortex-a53 -m 512 -nographic -kernel "$BR_RO_OUT/images/Image" -append "rootwait root=/dev/vda ro console=ttyAMA0" -drive file="$BR_RO_OUT/images/rootfs.ext4",if=none,format=raw,readonly=on,id=rootdisk -device virtio-blk-device,drive=rootdisk -drive file="$LAB/data.ext4",if=none,format=raw,id=datadisk -device virtio-blk-device,drive=datadisk
+
+# 来宾：确认挂载并正常关机。
+mount
+cat /data/samples.log
+poweroff

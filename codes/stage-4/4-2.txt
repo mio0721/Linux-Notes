@@ -1,0 +1,52 @@
+# 分环境实验工作簿，先阅读课程，不要整份作为无人值守脚本运行
+# 先完成 4.1。所有手工根文件位于 LAB/manual-root，不在 Ubuntu 的根目录中操作。
+
+# Ubuntu 终端变量
+LAB="$HOME/linux-lab/stage-4"
+BR_SRC="$LAB/buildroot-2025.02.20"
+BR_OUT="$LAB/br-out"
+JOBS=2
+
+# Ubuntu 文件准备
+mkdir -p "$LAB/manual-root"
+cat > "$LAB/manual-root/init" <<'EOF'
+#!/bin/sh
+mount -t devtmpfs devtmpfs /dev || exit 1
+exec </dev/console >/dev/console 2>&1
+mount -t proc proc /proc || exit 1
+mount -t sysfs sysfs /sys || exit 1
+echo "manual initramfs ready"
+exec /bin/busybox init
+EOF
+mkdir -p "$LAB/manual-root/etc"
+cat > "$LAB/manual-root/etc/inittab" <<'EOF'
+::respawn:/bin/cttyhack /bin/sh
+::shutdown:/bin/umount -a -r
+EOF
+
+# Ubuntu：配置静态 BusyBox。
+cd "$LAB"
+wget -nc https://busybox.net/downloads/busybox-1.37.0.tar.bz2
+if [ ! -d "$LAB/busybox-1.37.0" ]; then tar -xf busybox-1.37.0.tar.bz2; fi
+make -C "$LAB/busybox-1.37.0" O="$LAB/bb-out" defconfig
+sed -i 's/# CONFIG_STATIC is not set/CONFIG_STATIC=y/' "$LAB/bb-out/.config"
+
+# Ubuntu：构建并识别目标程序。
+make -C "$LAB/busybox-1.37.0" O="$LAB/bb-out" CROSS_COMPILE=aarch64-linux-gnu- -j"$JOBS"
+file "$LAB/bb-out/busybox"
+
+# Ubuntu：建立入口与执行权限。
+mkdir -p "$LAB/manual-root"/{bin,sbin,etc,dev,proc,sys,tmp}
+cp "$LAB/bb-out/busybox" "$LAB/manual-root/bin/busybox"
+for tool in sh mount umount init cttyhack; do ln -sf busybox "$LAB/manual-root/bin/$tool"; done
+chmod 755 "$LAB/manual-root/init"
+
+# Ubuntu：生成归档。
+(cd "$LAB/manual-root" && find . -print0 | cpio --null -o --format=newc) > "$LAB/manual-initramfs.cpio"
+
+# Ubuntu：启动手工系统。
+qemu-system-aarch64 -M virt -cpu cortex-a53 -m 512 -nographic -kernel "$BR_OUT/images/Image" -initrd "$LAB/manual-initramfs.cpio" -append "console=ttyAMA0 rdinit=/init"
+
+# 来宾：确认 PID 1 与接口。
+cat /proc/1/comm
+mount

@@ -1,0 +1,19 @@
+# Ubuntu 22.04 Bash；先阅读课程工具条件
+mkdir -p ~/linux-lab/stage-2/2-5
+cd ~/linux-lab/stage-2/2-5
+cat > hello.c <<'EOF'
+#include <stdio.h>
+
+int main(void)
+{
+    puts("hello Linux");
+    return 0;
+}
+EOF
+
+gcc -c hello.c -o hello.o
+gcc hello.o -o hello
+file hello.o hello
+readelf -h hello
+readelf -l hello
+readelf -S hello
