@@ -1,0 +1,99 @@
+# 7.4 断电重启与故障恢复验证
+# 分环境阅读清单，不要直接作为无人值守脚本执行。
+# 只在独立实验卡上操作，保留已知可用镜像并导出需要的数据。宿主校验器已准备。下面故障从临时文件开始；真正突然断电由你在明确准备好的实验卡上手动进行，不作为无人值守命令执行。
+
+# Ubuntu 宿主终端 · 每个新的 Ubuntu 宿主终端先准备变量。
+S6="$HOME/linux-lab/stage-6"
+S7="$HOME/linux-lab/stage-7"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+OUT="$S7/out-rpi4"
+EXT="$S7/external"
+KEY="$S6/ssh/id_ed25519"
+JOBS=2
+# S6 / S7：上一阶段与最终项目的路径；$HOME 为家目录。保留阶段 6 基线，阶段 7 在独立目录修改。
+# SRC / OUT / EXT：固定 Buildroot 源码、此次独立输出、项目外部树。三种职责不能混为一个目录。
+# KEY：沿用 6.6 的客户端私钥路径，仅保存在宿主。板子授权公钥随外部树保留，私钥不进入镜像和项目归档。
+# JOBS=2：后续 -j"$JOBS" 展开为 -j2，限制并行作业。
+# 赋值与引号：等号两侧不能加空格，双引号内仍展开变量并保护路径。每个新宿主终端先执行本段，树莓派不继承这些普通变量。
+# 输出阅读：赋值不会创建目录或编译；只有后面的明确命令才产生对应操作。板上命令在树莓派执行，宿主命令在 Ubuntu 执行。
+
+# 树莓派终端 · 在独立临时目录观察路径失败与容量上限。
+probe=$(mktemp -d)
+/usr/bin/sampler --once "$probe/absent/log"
+printf 'open_status=%s\n' "$?"
+dd if=/dev/zero of="$probe/full.log" bs=1024 count=1024
+/usr/bin/sampler --once "$probe/full.log"
+printf 'limit_status=%s\n' "$?"
+# probe=$(mktemp -d)：创建临时目录，并把其输出路径保存到 probe；$() 是命令替换，-d 创建目录。先确认命令成功。
+# "$probe/absent/log"：新目录内 absent 尚不存在，程序不自动补建它，因此 open 失败。与业务日志分离。
+# dd if=/dev/zero：从零设备读取字节；if 为输入文件，of 为输出文件，此处输出仅为新临时目录里的普通文件。
+# bs=1024 count=1024：每块 1024 字节，写 1024 块，共 1 MiB。并没有把真实文件系统填满。
+# $? / printf：紧接着读应用状态，分别为打开失败 3 和容量拒绝 5。
+# 输出阅读：full.log 是容量试验用的零字节填充文件，不是合法采样日志，不交给业务校验器当作真实数据。试验不改变服务的 /var/log/sampler-v2.log。mktemp 目录不会因关终端自动删除，确认不用后可自行清理。
+
+# 树莓派终端 · 中断业务进程，观察本项目的真实恢复策略。
+pid=$(cat /run/sampler-v2.pid)
+if [ "$(cat "/proc/$pid/comm")" = sampler ]; then kill -KILL "$pid"; else printf 'PID identity mismatch\n'; fi
+sleep 1
+/etc/init.d/S99sampler status
+printf 'status=%s\n' "$?"
+# pid=$(cat …)：从当前服务 PID 文件读取，不使用讲义写死的 PID。先要求服务处于正常运行状态。
+# 核对 /proc/$pid/comm：只有读取到 sampler 才进行此次故障试验，读失败或对象不匹配先停止。
+# kill -KILL：向这个实例发送不可处理的终止信号，用于模拟应用被强制结束；与整个系统掉电不同。
+# status：应发现进程不再运行，残留 PID 文件不应被当成存活。本项目没有自动拉起。
+# 输出阅读：执行前先导出需要保留的日志。强杀时可能恰逢写入，先保留故障后的完整日志，不立即删改它。若过一会儿进程自动回来，应检查是否还有其他监督或重复启动入口，而不是把该现象归因于本脚本。
+
+# Ubuntu 宿主终端 · 恢复写入前，先导出并校验强杀后的原始日志。
+PI_ADDR="请替换为树莓派实际局域网IP"
+ssh -i "$KEY" "root@$PI_ADDR" 'cat /var/log/sampler-v2.log' > "$S7/records/crash-original.log"
+python3 "$S7/files/check-log.py" "$S7/records/crash-original.log"
+# ssh 与本地重定向：板上服务已停止，把完整原文件保存为宿主证据，先确认 SSH 命令成功。
+# 只读校验：不自动修复或截断。若 issues 非零或容量达到上限，执行下一组隔离维护；若正常可跳过隔离组，继续恢复。
+# 输出阅读：先保留原文件，避免重新追加把半行与下一条记录粘在一起。issues=0 只说明本次快照可见内容满足规则，不说明所有未提交样本均已保存。
+
+# 树莓派终端 · 仅发现坏尾巴或容量上限时执行：保留旧文件，再建立新日志。
+if /etc/init.d/S99sampler stop; then
+    saved=/var/log/sampler-v2.saved-001.log
+    if [ -e "$saved" ]; then
+        printf 'Choose a new archive name before continuing\n'
+    else
+        mv /var/log/sampler-v2.log "$saved" && /etc/init.d/S99sampler start
+    fi
+fi
+# 外层 if stop：仅成功停止后处理业务日志，避免程序仍持有文件并继续写入。
+# saved=…：本次归档路径，与 active 日志同目录；先导出原始证据并确认名称不冲突。
+# test -e / if：归档名存在则不覆盖，先更换新名字。
+# mv … && start：同文件系统内改名保留旧内容，成功后才启动新日志；不是修复或找回损失样本。
+# 输出阅读：此组是条件维护步骤，不要每次正常测试都运行。旧归档仍占空间，恢复采集后应按维护计划导出与清理。应用本身只有单个 active 文件的 1 MiB 上限，不管理所有归档总量。
+
+# 树莓派终端 · 检查故障后恢复，再生成单独的掉电观察标记。
+/etc/init.d/S99sampler restart
+sleep 6
+tail -n 3 /var/log/sampler-v2.log
+/usr/bin/sampler --once /var/log/power-test.log
+# restart：先处理失效 PID，再启动新实例，之后核对实际追加。
+# 故障日志：若校验器报告半行或其他内容错误，先导出并隔离，不能直接把新旧记录混在坏尾巴后宣称修复。容量达到上限也应先归档维护。
+# --once power-test.log：在独立文件追加一条经过程序同步检查的标记，不和后台同一个日志混写。
+# 掉电准备：看到 committed 后记录本次 run 和最后已确认的内容。按下方分步说明决定是否做实验卡真实断电。
+# 输出阅读：这一步不会自动断电。重新启动的功能通过与旧日志内容无损通过是两项不同结论。若原日志已损坏，应停止服务，导出证据并将原文件改名归档，再以新文件恢复；归档占用也要计入容量。
+
+# Ubuntu 宿主终端 · 在真实断电之前保存已确认的独立标记。
+PI_ADDR="请替换为树莓派实际局域网IP"
+ssh -i "$KEY" "root@$PI_ADDR" 'cat /var/log/power-test.log' > "$S7/records/power-test-before.log"
+python3 "$S7/files/check-log.py" "$S7/records/power-test-before.log"
+# before 文件：记录断电前已经返回 committed 并且从板上读到的内容。不要用断电后文件覆盖它。
+# 继续条件：确认 SSH 与校验成功后，按下面手动步骤做正常关机对照或实验卡突然断电，等待板子重新启动，再运行下一组 after 导出。
+# 输出阅读：掉电前后应使用同一份 power-test 文件，不在重启后再运行 --once 往它追加，否则不能直接比较整文件。真实测试条件、时间与结果应另记。
+
+# Ubuntu 宿主终端 · 重启后导出标记，比较已确认记录是否仍在。
+PI_ADDR="请替换为树莓派实际局域网IP"
+ssh -i "$KEY" "root@$PI_ADDR" 'cat /var/log/power-test.log' > "$S7/records/power-test-after.log"
+python3 "$S7/files/check-log.py" "$S7/records/power-test-after.log"
+cmp "$S7/records/power-test-before.log" "$S7/records/power-test-after.log"
+printf 'compare_status=%s\n' "$?"
+# 前提：正常关机或真实断电后，板子已重新启动并恢复可访问。若无法启动，改走串口和恢复卡流程，不重复盲目重烧覆盖证据。
+# ssh / >：读取板上观察文件，保存宿主快照。校验前确认 SSH 返回成功，失败的本地空文件不是板上日志内容证据。
+# 校验与比对：除了格式检查，还要与掉电前已经导出的标记比对。校验器不知道原本应有多少尚未写出的样本。
+# cmp / $?：逐字节比较 before 与 after，0 为相同且通常无输出，1 为不同，2 为读取等错误。紧接着打印返回值，不能只看格式通过。
+# 输出阅读：需要记录能否启动、文件系统是否报告修复、已确认行是否存在、是否有半行、应用是否恢复和 SSH 身份是否正常。任何未完成项写未测。一次掉电无损只能说明本次条件下观察到的结果。 在本试验未继续向标记文件追加的条件下，compare_status=0 表示前后内容相同；非零先检查命令错误、数据变化与缺失。
+

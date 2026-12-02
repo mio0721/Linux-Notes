@@ -1,0 +1,44 @@
+# 6.5 通过串口观察启动
+# 分环境阅读清单，不要整段 bash 执行。
+# 使用确认支持 3.3 V TTL 电平的 USB 转串口适配器。接线前断开树莓派电源。树莓派由正常电源供电，串口适配器只接 GND、TX、RX，不接 VCC。先识别板上 40 针方向，不将 RS-232 电平接口接到 GPIO。
+
+# Ubuntu 宿主终端 · 每个新的 Ubuntu 宿主终端先准备变量。
+S6="$HOME/linux-lab/stage-6"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+PI_OUT="$S6/out-rpi4"
+EXT="$S6/external"
+JOBS=2
+# S6 / SRC：本阶段工作目录与沿用的固定版本 Buildroot 源码。$HOME 展开成家目录，在 WSL 的 Linux 文件系统内构建。
+# PI_OUT：树莓派 4B 的独立输出目录，与阶段 4、5 的 QEMU 输出分开。
+# EXT：本阶段新建的项目外部树，不复制 QEMU 专用 inittab、fstab 或 /dev/vdb 配置。
+# JOBS=2：后面的 -j"$JOBS" 允许两个构建作业。
+# 变量=值 / "$变量"：赋值时等号两侧不加空格，读取时加 $。双引号保护展开后的路径成为一个参数。赋值本身不创建目录；新宿主终端需重新执行本段。
+# 输出阅读：变量仅在当前 Shell 保存，既不会创建目录，也不会编译系统。树莓派和 Windows PowerShell 不会继承这些普通 Shell 变量。
+
+# Windows PowerShell · 在 Windows 查串口适配器编号。
+Get-CimInstance Win32_SerialPort | Select-Object DeviceID,Name
+# Get-CimInstance：读取 Windows 管理信息。Win32_SerialPort 是串口设备类。
+# | Select-Object：只显示端口编号和设备名称。此命令不打开串口会话。
+# COM5：示例端口，实际通过适配器插拔和设备管理器核对。串口驱动未安装时可能没有此行。
+# 输出阅读：在 PuTTY 等支持 Serial 的终端中，选择实际 COM 口，115200 波特、8 数据位、无校验、1 停止位、无流控，即 115200 8N1。Windows 的 COM5 不会自动变成 WSL 的 /dev/ttyUSB0。
+
+# Ubuntu 宿主终端 · 在宿主核对 UART、内核控制台和 getty。
+grep -nE 'dtoverlay|enable_uart|arm_64bit|kernel=' "$PI_OUT/images/rpi-firmware/config.txt"
+cat "$PI_OUT/images/rpi-firmware/cmdline.txt"
+grep -n 'ttyAMA0' "$PI_OUT/target/etc/inittab"
+# grep -nE：显示行号，采用扩展正则，| 表示多个关键字中任意一个。
+# config.txt：固定板级配置用 miniuart-bt 安排 PL011。核对实际生成值，不从其他板子的文章复制 overlay。
+# console=ttyAMA0,115200：让 Linux 把串口作为控制台。是否有早期固件日志是另一层功能，本课不默认它已开启。
+# inittab / getty：getty 提供串口登录。6.3 必须把顶层 getty port 设置为 ttyAMA0，且保留 BusyBox getty/login。
+# 输出阅读：有内核日志却无登录提示，重点检查 getty；有乱码先核对电平与 115200 8N1；完全无字再检查供电、接线、端口、控制台配置和内核启动。缺少 enable_uart 行不能独立证明 UART 关闭，应按固定配置、overlay 与实际运行证据核对。
+
+# 树莓派终端 · 在板上确认控制台与设备节点。
+cat /proc/consoles
+ls -l /dev/serial0 /dev/ttyAMA0
+cat /proc/cmdline
+# /proc/consoles：列出内核已注册的控制台。
+# /dev/ttyAMA0：UART 字符设备节点。c 表示字符设备，权限可能由正在登录的终端状态影响。
+# /dev/serial0：某些用户空间会创建此别名，但本课 Buildroot 不保证提供；若 ls 报此路径不存在，不等于 ttyAMA0 不可用。
+# 多个路径 ls：某个路径缺失时仍可能显示另一项，但退出状态非零，应分别理解。
+# 输出阅读：在串口窗口中实际输入命令并看到正确回显，才完成双向通信测试。只收到启动文字可能只有板 TX→适配器 RX 单向通路，反向 RX 接错时仍无法输入。
+

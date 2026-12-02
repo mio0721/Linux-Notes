@@ -104,6 +104,7 @@ document.querySelectorAll('.command-dialog').forEach(dialog => {
 
 document.querySelectorAll('.explanation-hint').forEach(hint => {
   const button = hint.querySelector('button');
+  if (button.hasAttribute('data-explain')) return;
   button.addEventListener('click', () => {
     const isOpen = hint.classList.contains('is-open');
     document.querySelectorAll('.explanation-hint.is-open').forEach(item => item.classList.remove('is-open'));

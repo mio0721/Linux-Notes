@@ -1,0 +1,59 @@
+# 5.2 Kconfig、依赖与内核配置
+# 分环境阅读清单，请逐条执行，不要直接 bash 此文件。
+# 使用 5.1 的 BASE 与两份外部树。本课先把基线实际采用的内核和 BusyBox 配置保存到候选外部树，再初始化 CUT。所有菜单操作在 Ubuntu 宿主执行。
+
+# Ubuntu 终端 · 每个新宿主终端先准备变量。
+LAB4="$HOME/linux-lab/stage-4"
+S5="$HOME/linux-lab/stage-5"
+SRC="$LAB4/buildroot-2025.02.20"
+BASE="$S5/out-base"
+CUT="$S5/out-trim"
+EXT_BASE="$S5/external-base"
+EXT_CUT="$S5/external-trim"
+JOBS=2
+# LAB4 / S5：上一阶段与本阶段的工作目录，分别保留输入和对照结果。$HOME 展开为当前用户家目录。
+# SRC：沿用固定版本 Buildroot 2025.02.20 的源码，目录中应有 Makefile。
+# BASE / CUT：基线与试验的独立输出目录。赋值只保存路径，不创建目录。
+# EXT_BASE / EXT_CUT：两份外部树，各有自己的源码、overlay 和配置，避免修改候选时污染基线。
+# JOBS=2：后面 -j"$JOBS" 展开为 -j2，先限制并行作业数量。
+# 变量=值 / "$变量"：赋值等号两侧不加空格。双引号允许展开变量，并把展开后的路径保持为一个参数。每个新宿主终端都重新执行本段。
+# 输出阅读：这些赋值只在当前 Shell 保存值。它们不会创建目录或启动构建。后续 Ubuntu 命令使用这些变量，QEMU 内的 Shell 不会继承它们。
+
+# Ubuntu 终端 · 保存组件配置并初始化候选目录。
+mkdir -p "$EXT_CUT/board"
+cp "$BASE/build/linux-6.12.27/.config" "$EXT_CUT/board/linux.config"
+cp "$BASE/build/busybox-1.37.0/.config" "$EXT_CUT/board/busybox.config"
+test ! -e "$CUT/.config" && make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" BR2_DEFCONFIG="$EXT_CUT/board/baseline_defconfig" defconfig
+# cp 源 目标：复制实际展开后的组件 .config。固定课程版本的目录是 linux-6.12.27 与 busybox-1.37.0，先核对实际目录，缺失说明基线尚未完成。
+# mkdir -p：确保配置保存目录存在。
+# test ! -e … && make … defconfig：保护已有候选配置。仅在不存在时从基线恢复，BR2_EXTERNAL 改为候选外部树。
+# BR2_DEFCONFIG：当前仍读取 baseline_defconfig，稍后另存为 trim_defconfig。
+# 输出阅读：内核与 BusyBox 都可能用 CONFIG_ 前缀，但它们位于不同目录，具有独立的符号数据库。顶层 out-trim/.config 属于 Buildroot。复制完成后仍需让顶层菜单引用这些文件，单纯把文件放进 board 不会自动启用。
+
+# Ubuntu 终端 · 让 Buildroot 引用候选自己的组件配置。
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" menuconfig
+# make … menuconfig：进入 Buildroot 顶层配置界面，不是 Linux 自己的菜单。-C、O 和 BR2_EXTERNAL 必须指向本阶段候选。
+# Using a custom (def)config file：选择内核自定义配置文件方式，取消原来的 in-tree defconfig 方式。
+# $(BR2_EXTERNAL_LAB_PATH)：在菜单输入框中原样键入这段文字。它是 Buildroot 配置引用，在这里不是让 Bash 执行命令替换。
+# BusyBox configuration file to use：让 BusyBox 使用候选保存的 board/busybox.config。保留项目 sampler 和只读 overlay。
+# 输出阅读：这里展示的是操作路径与需要填写的值，不是终端真实输出。保存退出后核对 BR2_LINUX_KERNEL_USE_CUSTOM_CONFIG=y、BR2_LINUX_KERNEL_CUSTOM_CONFIG_FILE 和 BR2_PACKAGE_BUSYBOX_CONFIG。菜单只是声明输入，实际重建仍要执行 make。
+
+# Ubuntu 终端 · 生成候选后进入真正的内核配置。
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" -j"$JOBS"
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" linux-menuconfig
+# 第一行 make：先构建候选，生成组件工作目录与依赖。首次需要较长时间。
+# linux-menuconfig：Buildroot 转调 Linux 的配置菜单。按 / 搜索符号，例如 VIRTIO_BLK、EXT4_FS，观察 Depends on 和 Selected by。
+# [*] / <*> / <M> / < >：方括号常用于 bool，尖括号用于 tristate。内核 y 表示内置，m 表示模块，n 表示关闭。MODULES 未启用时不能选择 m。
+# 输出阅读：示意项用于说明菜单符号，具体是否出现取决于依赖。遇到无法取消的选项，要查看 Selected by 找到选择它的符号。depends on 限制条件和可见性；select 会反向设置某些值，不能当作自动解决所有依赖的通用办法。此时先不改根盘和串口所需驱动。
+
+# Ubuntu 终端 · 保存内核输入与顶层配置，并比较差异。
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" linux-update-defconfig
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" savedefconfig BR2_DEFCONFIG="$EXT_CUT/board/trim_defconfig"
+diff -u "$BASE/build/linux-6.12.27/.config" "$CUT/build/linux-6.12.27/.config"
+# linux-update-defconfig：将精简内核配置更新到顶层已配置的自定义文件。先确认路径是 EXT_CUT/board/linux.config，避免更新别的项目。
+# savedefconfig BR2_DEFCONFIG=…：另存 Buildroot 精简选项到 trim_defconfig。它不会替你保存 BusyBox 的内部配置。
+# diff -u 文件1 文件2：unified diff，- 表示仅旧文件有，+ 表示仅新文件有。@@ 表示差异所在行范围。
+# diff 退出状态：0 表示相同，1 表示有差异，2 表示错误。有差异不是构建失败。
+# 输出阅读：CONFIG_EXAMPLE 是讲解 diff 格式的假想符号，不要到菜单里搜索它。没有改动时 diff 可以没有输出。完整 .config 方便审计，精简配置配合固定版本便于复现。保存后再运行顶层 make 更新镜像。
+
+# 菜单动作、完整参数解释、输出含义与验收要求见对应网页。

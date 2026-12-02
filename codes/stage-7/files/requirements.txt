@@ -1,0 +1,13 @@
+Project: Raspberry Pi 4B sampling demonstrator
+Baseline: Buildroot 2025.02.20, AArch64, writable ext4 root
+Required input: deterministic simulated average=22.0, source=sim
+Optional input: a separately validated GPIO/sensor adapter (not implemented here)
+Cadence: write a record, then wait 5 seconds; not a real-time deadline
+Log: /var/log/sampler-v2.log, append, 1 MiB maximum
+Capacity policy: exit with code 5; archive during maintenance, then restart
+Normal stop: SIGTERM, complete current write and exit
+Crash policy: detect with service status; manual recovery, no automatic supervisor
+Persistence: check write, fsync file and parent directory, then report success
+Power loss: test on the independent experimental card; record observed loss/corruption
+Recovery: keep known-good stage-6 image and private project inputs
+Pass: every required test has real evidence; missing results remain NOT TESTED

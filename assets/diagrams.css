@@ -1,0 +1,61 @@
+/* Text stays selectable; diagrams inherit the site's light/dark palette. */
+.lesson-diagrams{margin:2rem 0;min-width:0}
+.lesson-diagrams>.diagram-intro{color:var(--muted);font-size:.9rem;text-indent:0}
+.lesson-diagrams .linux-diagram{margin:1.2rem 0;border:1px solid var(--line);border-radius:8px;background:var(--paper);overflow:hidden;container-type:inline-size}
+.lesson-diagrams figcaption{padding:.85rem 1rem;background:var(--soft);border-bottom:1px solid var(--line);line-height:1.55}
+.lesson-diagrams figcaption strong{display:block;color:var(--ink);font-size:.98rem}
+.lesson-diagrams .diagram-type{display:block;font-size:.76rem;color:var(--accent);margin-bottom:.25rem;letter-spacing:.04em}
+.lesson-diagrams .diagram-body{padding:1.2rem;min-width:0}
+.lesson-diagrams p{margin:.45rem 0;text-indent:0;overflow-wrap:anywhere}
+.lesson-diagrams .diagram-node{min-width:0;padding:.7rem .8rem;border:1px solid var(--line);border-radius:6px;background:var(--code);line-height:1.5;overflow-wrap:anywhere}
+.lesson-diagrams .diagram-node strong{display:block;font-size:.9rem;color:var(--ink)}
+.lesson-diagrams .diagram-node small{display:block;color:var(--muted);font-size:.8rem;line-height:1.6;margin-top:.3rem}
+.lesson-diagrams .diagram-node code{font-size:.84rem;background:transparent;padding:0;white-space:normal;overflow-wrap:anywhere}
+.lesson-diagrams .diagram-node.is-key{border-color:var(--accent);background:var(--soft)}
+.lesson-diagrams .diagram-node.is-result{background:var(--active)}
+.lesson-diagrams .diagram-flow{list-style:none;margin:0;padding:0;display:flex;gap:1.7rem;align-items:stretch}
+.lesson-diagrams .diagram-flow>li{position:relative;flex:1;min-width:0;margin:0}
+.lesson-diagrams .diagram-flow>li+li{margin-top:0}
+.lesson-diagrams .diagram-flow>li:not(:last-child)::after{content:'→';position:absolute;top:50%;left:calc(100% + .25rem);width:1.2rem;transform:translateY(-50%);text-align:center;color:var(--accent);font:600 1.2rem/1 system-ui}
+.lesson-diagrams .diagram-index{display:block;color:var(--accent);font-size:.7rem;margin-bottom:.3rem;font-variant-numeric:tabular-nums}
+.lesson-diagrams .diagram-flow .diagram-node{height:100%}
+.lesson-diagrams .diagram-flow.is-vertical{flex-direction:column;gap:1.7rem}
+.lesson-diagrams .diagram-flow.is-vertical>li:not(:last-child)::after{content:'↓';top:calc(100% + .3rem);left:calc(50% - .6rem);transform:none}
+.lesson-diagrams .diagram-lanes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;min-width:0}
+.lesson-diagrams .diagram-lane{min-width:0;border:1px solid var(--line);border-radius:6px;padding:.8rem}
+.lesson-diagrams .diagram-lane-label{display:block;font-size:.85rem;color:var(--accent);margin:0 0 .7rem;font-weight:650;line-height:1.5}
+.lesson-diagrams .diagram-tree,.lesson-diagrams .diagram-tree ul{list-style:none;margin:0;padding:0}
+.lesson-diagrams .diagram-tree ul{margin:.6rem 0 0 .8rem;padding-left:1.1rem;border-left:2px solid var(--line)}
+.lesson-diagrams .diagram-tree li{position:relative;margin:.6rem 0;min-width:0}
+.lesson-diagrams .diagram-tree ul>li::before{content:'';position:absolute;left:-1.1rem;top:1.3rem;width:1.1rem;border-top:2px solid var(--line)}
+.lesson-diagrams .diagram-tree>.diagram-tree-root{margin:0}
+.lesson-diagrams .diagram-tree .diagram-node{padding:.55rem .75rem}
+.lesson-diagrams .diagram-table-wrap{overflow-x:auto;max-width:100%;scrollbar-width:thin;scrollbar-color:var(--muted) transparent}
+.lesson-diagrams .diagram-table{border-collapse:collapse;width:100%;font-size:.82rem;text-align:left;line-height:1.6}
+.lesson-diagrams .diagram-table th,.lesson-diagrams .diagram-table td{border:1px solid var(--line);padding:.6rem;vertical-align:top;overflow-wrap:anywhere}
+.lesson-diagrams .diagram-table th{background:var(--soft);font-weight:650}
+.lesson-diagrams .diagram-table code{font-size:inherit;background:transparent;padding:0;overflow-wrap:anywhere}
+.lesson-diagrams .diagram-band{display:grid;grid-template-columns:5rem minmax(0,1fr);gap:.7rem;align-items:center;margin:.5rem 0}
+.lesson-diagrams .diagram-band-label{color:var(--accent);font-size:.8rem;font-weight:650;overflow-wrap:anywhere}
+.lesson-diagrams .diagram-band .diagram-node{border-left:4px solid var(--accent)}
+.lesson-diagrams .diagram-reading{margin:0 1rem 1rem;padding:.7rem .85rem;border-left:3px solid var(--accent);background:var(--soft);font-size:.87rem;line-height:1.8}
+.lesson-diagrams .diagram-reading strong{color:var(--accent);font-size:.83rem}
+.lesson-diagrams .diagram-reading p{margin:.3rem 0}
+.lesson-diagrams .diagram-question{margin:.7rem 1rem 1rem;font-size:.86rem}
+.lesson-diagrams .diagram-question summary{cursor:pointer;color:var(--accent);line-height:1.6}
+.lesson-diagrams .diagram-question p{padding:.5rem 0 0;color:var(--muted)}
+@container(max-width:620px){
+  .lesson-diagrams .diagram-flow{flex-direction:column}
+  .lesson-diagrams .diagram-flow>li:not(:last-child)::after{content:'↓';top:calc(100% + .3rem);left:calc(50% - .6rem);transform:none}
+  .lesson-diagrams .diagram-lanes{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:760px){
+  .lesson-diagrams .diagram-flow{flex-direction:column}
+  .lesson-diagrams .diagram-flow>li:not(:last-child)::after{content:'↓';top:calc(100% + .3rem);left:calc(50% - .6rem);transform:none}
+  .lesson-diagrams .diagram-lanes{grid-template-columns:minmax(0,1fr)}
+  .lesson-diagrams .diagram-body{padding:1rem}
+}
+@media print{
+  .lesson-diagrams .linux-diagram{break-inside:avoid;box-shadow:none}
+  .lesson-diagrams .diagram-node{background:transparent}
+}

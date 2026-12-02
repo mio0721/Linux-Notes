@@ -1,0 +1,46 @@
+# 6.7 验证 USB 与 GPIO
+# 分环境阅读清单，不要整段 bash 执行。
+# 已在 6.3 启用 usbutils 与 libgpiod tools。此固定版本使用 libgpiod 1.6.5，按本页语法操作。GPIO 实验仅针对未连接 HAT 或其他电路的空闲 GPIO17；接线前断电，不随意操作已被驱动使用的线。
+
+# Ubuntu 宿主终端 · 每个新的 Ubuntu 宿主终端先准备变量。
+S6="$HOME/linux-lab/stage-6"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+PI_OUT="$S6/out-rpi4"
+EXT="$S6/external"
+JOBS=2
+# S6 / SRC：本阶段工作目录与沿用的固定版本 Buildroot 源码。$HOME 展开成家目录，在 WSL 的 Linux 文件系统内构建。
+# PI_OUT：树莓派 4B 的独立输出目录，与阶段 4、5 的 QEMU 输出分开。
+# EXT：本阶段新建的项目外部树，不复制 QEMU 专用 inittab、fstab 或 /dev/vdb 配置。
+# JOBS=2：后面的 -j"$JOBS" 允许两个构建作业。
+# 变量=值 / "$变量"：赋值时等号两侧不加空格，读取时加 $。双引号保护展开后的路径成为一个参数。赋值本身不创建目录；新宿主终端需重新执行本段。
+# 输出阅读：变量仅在当前 Shell 保存，既不会创建目录，也不会编译系统。树莓派和 Windows PowerShell 不会继承这些普通 Shell 变量。
+
+# 树莓派终端 · 插入 USB 键盘或自己的测试设备后，观察枚举。
+lsusb
+dmesg | tail -n 25
+ls /sys/bus/usb/devices
+# lsusb：list USB，列 USB 设备，6.3 的 usbutils 提供此工具。
+# Bus / Device / ID：总线号、设备号与厂商:产品 ID。示例 abcd:1234 为讲解占位，不对应你应购买的设备。
+# dmesg | tail -n 25：显示内核日志末尾 25 行，刚插设备时便于观察；旧错误可能被截掉。
+# /sys/bus/usb/devices：设备与接口目录，1-1 常表示设备层，1-1:1.0 是其接口层。
+# 输出阅读：USB 设备成功枚举并不等于具体功能可用。键盘还需输入驱动，USB 串口还需对应串口驱动，存储还需块和文件系统支持。测试键盘要实际输入，测试串口要核对设备节点与通信。
+
+# 树莓派终端 · 先确认 GPIO 控制器和线的使用状态。
+gpiodetect
+gpioinfo gpiochip0
+# gpiodetect：列字符设备 GPIO 控制器名称、标签与线数。本课固定 1.6.5 工具接口。
+# gpioinfo gpiochip0：读取所选控制器各线的信息。gpiochip0 是例子，先按 gpiodetect 的标签确认本机控制器，不盲目假定编号。
+# line 17 / GPIO17：offset 17 是该控制器内偏移，GPIO17 是逻辑 GPIO 名称。它位于物理针脚 11，不是物理针脚 17。
+# unused / input：当前无已报告的用户，方向为输入；还需检查实际接线、复用和板上附加电路。used 或有 consumer 时不要强行占用。
+# 输出阅读：gpiochip 编号取决于枚举，标签和线名比编号更有识别价值。unused 不是电气安全证明，也不代表外部没有连接硬件。应先断电核对电路，确认这条线适用于本实验。
+
+# 树莓派终端 · 在已经确认的空闲 GPIO17 上读取按钮电平。
+gpioget --version
+CHIP=gpiochip0
+gpioget "$CHIP" 17
+# --version：先核对工具版本，避免把 libgpiod 2.x 的命令形式套到 1.6.5。
+# CHIP=：只有上一组确认该控制器时才用 gpiochip0，否则改为实际的 GPIO17 所在 chip。
+# gpioget "$CHIP" 17：1.6.5 语法是 chip 加线偏移，申请输入并读取值，结束后释放请求。它不是 ADC，不测模拟电压。
+# 接线条件：物理针脚 11（GPIO17）经 10 kΩ 电阻接 GND，按钮连接 GPIO17 与 3.3 V；按钮开路读 0，按下读 1。必须先确认针脚方向和电源标记，不能接 5 V。
+# 输出阅读：0/1 是数字逻辑值，不是温度、伏特数或采样次数。外部下拉电阻给按钮未按下时稳定电平，避免悬空。按下时电阻限流，不能用导线把 3.3 V 直接短到 GND。没有材料可先读懂示例，不执行真实线请求。
+

@@ -1,0 +1,48 @@
+# 5.7 文件系统格式与压缩
+# 分环境阅读清单，请逐条执行，不要直接 bash 此文件。
+# 候选 ext4 已可运行。本课保留 ext4 作为对照，另加 SquashFS 产物。继续使用独立 ext4 数据盘，根目录只读。
+
+# Ubuntu 终端 · 每个新宿主终端先准备变量。
+LAB4="$HOME/linux-lab/stage-4"
+S5="$HOME/linux-lab/stage-5"
+SRC="$LAB4/buildroot-2025.02.20"
+BASE="$S5/out-base"
+CUT="$S5/out-trim"
+EXT_BASE="$S5/external-base"
+EXT_CUT="$S5/external-trim"
+JOBS=2
+# LAB4 / S5：上一阶段与本阶段的工作目录，分别保留输入和对照结果。$HOME 展开为当前用户家目录。
+# SRC：沿用固定版本 Buildroot 2025.02.20 的源码，目录中应有 Makefile。
+# BASE / CUT：基线与试验的独立输出目录。赋值只保存路径，不创建目录。
+# EXT_BASE / EXT_CUT：两份外部树，各有自己的源码、overlay 和配置，避免修改候选时污染基线。
+# JOBS=2：后面 -j"$JOBS" 展开为 -j2，先限制并行作业数量。
+# 变量=值 / "$变量"：赋值等号两侧不加空格。双引号允许展开变量，并把展开后的路径保持为一个参数。每个新宿主终端都重新执行本段。
+# 输出阅读：这些赋值只在当前 Shell 保存值。它们不会创建目录或启动构建。后续 Ubuntu 命令使用这些变量，QEMU 内的 Shell 不会继承它们。
+
+# Ubuntu 终端 · 增加 SquashFS 根文件系统格式。
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" menuconfig
+# Filesystem images：顶层菜单负责生成哪种镜像，并不自动保证内核能挂载它。
+# squashfs / xz：启用压缩只读镜像，明确选择 xz。其他算法也可用，但需要匹配内核支持。
+# 保留 ext4：仍输出 rootfs.ext4。比较相同 target 内容的两种交付形式，避免把内容删减与压缩差异混为一谈。
+# 输出阅读：这里是菜单操作路径。保存后查看顶层配置，确认 SquashFS 与选定压缩算法已启用。若改变算法，应同步核对内核解压支持。
+
+# Ubuntu 终端 · 内置 SquashFS 和对应 xz 解压，再生成两种镜像。
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" linux-menuconfig
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" linux-update-defconfig
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" linux-rebuild
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" -j"$JOBS"
+# linux-menuconfig：在 File systems → Miscellaneous filesystems 找 SquashFS，或 / 搜索 SQUASHFS 与 SQUASHFS_XZ，二者设为内置 y。
+# linux-update-defconfig：保存修改到候选 board/linux.config。
+# linux-rebuild：重新编译安装内核。先保存配置，后续新输出才能复现。
+# 顶层 make：重新生成 Image 和根文件系统镜像。上面的 CONFIG 行是应核对的值，不是构建工具固定打印格式。
+# 输出阅读：有 rootfs.squashfs 只能证明生成了文件。若内核没有 SquashFS 支持，或缺少 xz 解压支持，启动会在根挂载阶段失败。EXT4_FS 仍要保留，因为 /data 仍是 ext4。
+
+# Ubuntu 终端 · 比较长度并启动压缩只读根。
+ls -l "$CUT/images/rootfs.ext4" "$CUT/images/rootfs.squashfs"
+sh "$S5/boot.sh" "$CUT" "$S5/data.ext4" squashfs
+# ls -l：比较同一次候选构建的逻辑字节数。示例只是演示读法，实际差距应测量。
+# squashfs 参数：boot.sh 改读 rootfs.squashfs，并传 rootfstype=squashfs，仍让 /dev/vda 为只读根。
+# ext4 数据盘：第二块盘与挂载配置保持不变。启动前必须确保前一个 QEMU 已关机并退出。
+# 输出阅读：示例 9437184 字节为 9 MiB，它小于 60 MiB 的 ext4 逻辑长度，原因可能同时包括压缩与 ext4 预留空间。不能把比值直接称为“文件内容压缩率”。登录后执行 mount、sampler 与数据持久化测试，并记录启动时间与内存代价。
+
+# 菜单动作、完整参数解释、输出含义与验收要求见对应网页。

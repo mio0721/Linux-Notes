@@ -1,0 +1,66 @@
+# 5.3 裁剪 BusyBox 与软件包
+# 分环境阅读清单，请逐条执行，不要直接 bash 此文件。
+# 先完成 5.2，并使 CUT 使用候选的 busybox.config。保留已能启动的 BASE，只在 CUT 做试验。
+
+# Ubuntu 终端 · 每个新宿主终端先准备变量。
+LAB4="$HOME/linux-lab/stage-4"
+S5="$HOME/linux-lab/stage-5"
+SRC="$LAB4/buildroot-2025.02.20"
+BASE="$S5/out-base"
+CUT="$S5/out-trim"
+EXT_BASE="$S5/external-base"
+EXT_CUT="$S5/external-trim"
+JOBS=2
+# LAB4 / S5：上一阶段与本阶段的工作目录，分别保留输入和对照结果。$HOME 展开为当前用户家目录。
+# SRC：沿用固定版本 Buildroot 2025.02.20 的源码，目录中应有 Makefile。
+# BASE / CUT：基线与试验的独立输出目录。赋值只保存路径，不创建目录。
+# EXT_BASE / EXT_CUT：两份外部树，各有自己的源码、overlay 和配置，避免修改候选时污染基线。
+# JOBS=2：后面 -j"$JOBS" 展开为 -j2，先限制并行作业数量。
+# 变量=值 / "$变量"：赋值等号两侧不加空格。双引号允许展开变量，并把展开后的路径保持为一个参数。每个新宿主终端都重新执行本段。
+# 输出阅读：这些赋值只在当前 Shell 保存值。它们不会创建目录或启动构建。后续 Ubuntu 命令使用这些变量，QEMU 内的 Shell 不会继承它们。
+
+# Ubuntu 终端 · 找出启动链显式调用的命令。
+grep -nE 'mount|mkdir|dirname|hostname|start-stop-daemon|sleep|rm' "$EXT_CUT/board/overlay/etc/inittab" "$EXT_CUT/board/overlay/etc/init.d/S99sampler"
+# grep：global regular expression print，按表达式筛选文本行。
+# -nE：-n 显示源文件行号，-E 使用扩展正则表达式。
+# 'mount|mkdir|…'：单引号将表达式整体传给 grep，| 在正则中表示“或”，这里不是 Shell 管道。
+# 两个路径：逐个读取 inittab 与采集服务脚本。行号只是示例，实际脚本可能不同。
+# 输出阅读：多文件匹配输出按“文件名:行号:原文”组成。grep 只找包含这些文字的行，可能命中注释，也会漏掉变量拼出的命令。因此还要检查 /etc/init.d/rcS、rcK 和所有 S??* 脚本，以及它们继续调用的脚本。不能把这条搜索当作完整的自动依赖分析。
+
+# Ubuntu 终端 · 关闭一个已经确认无调用者的 applet。
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" busybox-menuconfig
+# busybox-menuconfig：打开 BusyBox 内部菜单，配置 applet 与功能选项。
+# 只选一个候选：例如不提供 telnet 服务也不需要 telnet 客户端，可试关客户端。若本来已关闭，应记录“无该项收益”，无需为了实验先加入。
+# start-stop-daemon 参数：服务用到 -S、-b、-m、-p、-x。保留 applet 后还要保留后台化、PID 文件等所需功能选项。
+# mount 参数：脚本使用 -t 与 -a，fstab 自动挂载也需对应 BusyBox 功能。按菜单帮助逐项核对。
+# 输出阅读：这是操作提示而不是程序打印。选项名和功能应以此固定版本菜单帮助为准。裁剪要同时检查“命令是否存在”和“该调用形式是否支持”。例如 mount 仍在但不再支持 fstab，会导致 /data 无法自动挂载。
+
+# Ubuntu 终端 · 检查顶层独立软件包并保存差异。
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" menuconfig
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" savedefconfig BR2_DEFCONFIG="$EXT_CUT/board/trim_defconfig"
+diff -u "$EXT_BASE/board/baseline_defconfig" "$EXT_CUT/board/trim_defconfig"
+# menuconfig：这是 Buildroot 顶层菜单。可检查独立编辑器 nano 等开发便利包是否启用，确实不需要时才关闭；若本来没有，就记录无需删除。不要取消 sampler 或其库依赖。
+# 依赖检查：/ 搜索包符号，查看 Depends on、Selected by 与帮助。被其他功能选择的包可能无法直接取消。
+# savedefconfig：保存顶层包选择，BusyBox 的内部 applet 仍由 busybox-update-config 单独保存。
+# diff -u：对照两份精简配置，出现大量变化时先确认是否把路径变化、默认值变化与实际删包混在一起。状态 1 表示有差异。
+# 输出阅读：这一步不宣称候选一定有可删除的独立包。取消后用顶层 make 快速测试，但最终是否彻底移除要在 5.9 新输出目录验证。不要为让数字变小，直接手工 rm target/lib 下的库。
+
+# Ubuntu 终端 · 保存 BusyBox 配置并更新试验镜像。
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" busybox-update-config
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" busybox-rebuild
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" -j"$JOBS"
+# busybox-update-config：保存内部完整配置到 BR2_PACKAGE_BUSYBOX_CONFIG 指定文件。先确认该路径属于候选。
+# busybox-rebuild：重新编译并安装 BusyBox。这个增量步骤适合快速测试，旧链接或旧软件包文件仍可能残留。
+# 顶层 make：再生成最终镜像。包重建完成不代表 images 下已经更新。
+# 输出阅读：日志涉及配置更新、编译、安装与文件系统生成。快速试验能发现大部分运行问题，但裁剪是否真正移除了文件，要在 5.9 用新输出目录重建后核对。不要手动删除共享 BusyBox 二进制来移除一个 applet，许多命令都依赖同一文件。
+
+# QEMU 来宾 · 在来宾核对保留命令和采集任务。
+/bin/busybox --list
+/usr/bin/sampler
+tail -n 3 /data/samples.log
+# /bin/busybox --list：列出此二进制实际编译进的 applet 名称，每行一个。应直接调用绝对路径，避免链接残留误导判断。
+# /usr/bin/sampler：独立的项目程序，检查 C 程序能否启动并输出统计结果。
+# tail -n 3：读取文件末尾 3 行。先等待服务至少写入记录，再检查数值是否持续变化。
+# 输出阅读：前面的名称列表与后面的采集输出分别来自三条命令，... 仅表示讲义省略。实际 sampler 日志格式由源码决定，应核对本项目文件。单次成功不能证明自动服务在运行，要隔 5～10 秒再读末尾，确认新增记录。
+
+# 菜单动作、完整参数解释、输出含义与验收要求见对应网页。

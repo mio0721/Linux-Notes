@@ -1,0 +1,46 @@
+# 5.5 内置、模块与启动依赖
+# 分环境阅读清单，请逐条执行，不要直接 bash 此文件。
+# 继续使用 QEMU virtio-blk 直接挂载 /dev/vda，不增加 initramfs。根介质链与控制台驱动应内置。实际改动仅针对已确认不在启动链上的组件。
+
+# Ubuntu 终端 · 每个新宿主终端先准备变量。
+LAB4="$HOME/linux-lab/stage-4"
+S5="$HOME/linux-lab/stage-5"
+SRC="$LAB4/buildroot-2025.02.20"
+BASE="$S5/out-base"
+CUT="$S5/out-trim"
+EXT_BASE="$S5/external-base"
+EXT_CUT="$S5/external-trim"
+JOBS=2
+# LAB4 / S5：上一阶段与本阶段的工作目录，分别保留输入和对照结果。$HOME 展开为当前用户家目录。
+# SRC：沿用固定版本 Buildroot 2025.02.20 的源码，目录中应有 Makefile。
+# BASE / CUT：基线与试验的独立输出目录。赋值只保存路径，不创建目录。
+# EXT_BASE / EXT_CUT：两份外部树，各有自己的源码、overlay 和配置，避免修改候选时污染基线。
+# JOBS=2：后面 -j"$JOBS" 展开为 -j2，先限制并行作业数量。
+# 变量=值 / "$变量"：赋值等号两侧不加空格。双引号允许展开变量，并把展开后的路径保持为一个参数。每个新宿主终端都重新执行本段。
+# 输出阅读：这些赋值只在当前 Shell 保存值。它们不会创建目录或启动构建。后续 Ubuntu 命令使用这些变量，QEMU 内的 Shell 不会继承它们。
+
+# Ubuntu 终端 · 检查直接挂载根盘所需配置。
+grep -E '^(CONFIG_(VIRTIO|VIRTIO_MMIO|VIRTIO_BLK|EXT4_FS|DEVTMPFS|DEVTMPFS_MOUNT|SERIAL_AMBA_PL011|SERIAL_AMBA_PL011_CONSOLE|MODULES)=|# CONFIG_MODULES)' "$CUT/build/linux-6.12.27/.config"
+# grep -E：使用扩展正则匹配配置行。
+# ^：锚定行首，避免把注释说明中的同名文字当作实际配置。
+# CONFIG_(…|…)=：括号将候选符号分为一组，| 表示或，后面的 = 要求真正的赋值行。
+# # CONFIG_MODULES：同时匹配模块支持关闭时的注释形式。没有匹配返回 1，要区分“没找到”与文件打不开。
+# 输出阅读：y 表示内置。本启动命令使用 virtio-blk-device，故 VIRTIO_MMIO、VIRTIO_BLK 是当前根盘路径的一部分，ext4 版本还需 EXT4_FS。若某项是 m 或没有输出，先搜索依赖并核对内核实际配置。此清单是必要的核对起点，不是所有平台通用的完整最小配置。
+
+# QEMU 来宾 · 观察当前来宾模块、文件系统与启动参数。
+cat /proc/modules
+cat /proc/filesystems
+cat /proc/cmdline
+# /proc/modules：列出当前已加载的模块。空列表不代表内核没有驱动，驱动可能内置。
+# /proc/filesystems：列出当前已注册的文件系统，nodev 表示该文件系统不要求块设备。
+# /proc/cmdline：内核实际收到的启动参数。root=/dev/vda 指定根设备，ro 只读挂载，rootfstype 指定格式。
+# 输出阅读：这三条输出依次观察不同层。ext4 出现在注册列表说明当前可用，但不能单靠此列表区分它是内置还是已加载模块，应结合构建 .config。rootwait 等待根设备出现，它不会凭空生成缺失的驱动。
+
+# Ubuntu 终端 · 检查候选安装树的模块文件。
+find "$CUT/target/lib/modules" -name '*.ko*' -print
+# find 起点：递归检查模块安装树。该目录在没有模块时可以不存在。
+# -name '*.ko*'：按文件名匹配 .ko 及带压缩后缀的形式。单引号阻止 Shell 先展开 *。
+# -print：打印每个匹配项的路径。
+# 输出阅读：模块文件存在只说明交付了文件，不表示启动时已加载。依赖表、加载命令、版本匹配也要正确。若启用模块，目标目录的版本须与实际运行内核一致。此命令不加载模块，也不修改目标。
+
+# 菜单动作、完整参数解释、输出含义与验收要求见对应网页。

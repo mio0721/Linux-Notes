@@ -1,0 +1,60 @@
+# 5.6 按硬件选择驱动
+# 分环境阅读清单，请逐条执行，不要直接 bash 此文件。
+# 使用本阶段 boot.sh 启动的来宾。它有 PL011 串口、两个 virtio 块盘，不创建网络设备。设备路径与地址以实际枚举为准，不在这里假定固定编号。
+
+# Ubuntu 终端 · 每个新宿主终端先准备变量。
+LAB4="$HOME/linux-lab/stage-4"
+S5="$HOME/linux-lab/stage-5"
+SRC="$LAB4/buildroot-2025.02.20"
+BASE="$S5/out-base"
+CUT="$S5/out-trim"
+EXT_BASE="$S5/external-base"
+EXT_CUT="$S5/external-trim"
+JOBS=2
+# LAB4 / S5：上一阶段与本阶段的工作目录，分别保留输入和对照结果。$HOME 展开为当前用户家目录。
+# SRC：沿用固定版本 Buildroot 2025.02.20 的源码，目录中应有 Makefile。
+# BASE / CUT：基线与试验的独立输出目录。赋值只保存路径，不创建目录。
+# EXT_BASE / EXT_CUT：两份外部树，各有自己的源码、overlay 和配置，避免修改候选时污染基线。
+# JOBS=2：后面 -j"$JOBS" 展开为 -j2，先限制并行作业数量。
+# 变量=值 / "$变量"：赋值等号两侧不加空格。双引号允许展开变量，并把展开后的路径保持为一个参数。每个新宿主终端都重新执行本段。
+# 输出阅读：这些赋值只在当前 Shell 保存值。它们不会创建目录或启动构建。后续 Ubuntu 命令使用这些变量，QEMU 内的 Shell 不会继承它们。
+
+# QEMU 来宾 · 把 virtio 设备与驱动、块盘联系起来。
+ls /sys/bus/virtio/devices
+ls -l /sys/bus/virtio/devices/*/driver
+cat /proc/partitions
+# ls /sys/bus/virtio/devices：列出内核导出的 virtio 总线设备入口。编号不保证固定。
+# */driver：* 匹配该目录下设备条目，/driver 是对应的驱动链接。未绑定驱动时可能没有该链接。
+# ls -l：显示链接指向的驱动路径。看到 virtio_blk 表示该设备已绑定块设备驱动。
+# /proc/partitions：显示主设备号、次设备号、以 1024 字节为单位的块数和名称。vda/vdb 是本实验两块盘。
+# 输出阅读：设备与驱动链接证明绑定关系，分区表证明块设备已建立；它们还不能证明文件系统成功挂载。下一步用 mount 核对 vda 的根和 vdb 的 /data。示例 major 号和枚举编号只用于读列，不能硬编码进配置。
+
+# QEMU 来宾 · 观察平台描述与控制台。
+tr '\000' '\n' < /sys/firmware/devicetree/base/compatible
+ls /sys/bus/platform/devices
+cat /proc/consoles
+# tr '\000' '\n'：translate，逐个把 NUL 字符转换为换行，便于阅读设备树字符串列表。不是普通文本中的反斜杠替换。
+# < 路径：让文件内容成为 tr 的标准输入。路径缺失说明当前环境未通过该入口提供设备树，应先确认是否在 QEMU 来宾。
+# platform/devices：列出平台总线设备，名字可能包含地址和类型。
+# /proc/consoles：列出已注册控制台，ttyAMA0 对应本课程串口链。
+# 输出阅读：compatible 描述平台匹配字符串，不能凭这一个文件得出所有驱动需求。platform 设备名称与 virtio 总线条目分属不同层，同一功能的链条可以经过多层设备。控制台存在还需实际登录、输入与输出正常。
+
+# Ubuntu 终端 · 按一条明确设备需求尝试删减。
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" linux-menuconfig
+# linux-menuconfig：打开候选内核菜单。本课可选无使用需求的声卡或显示子系统作为候选，前提是确实启用且没有任务依赖。
+# 保留链：ARM64 平台基础、定时器、中断、内存、PL011、virtio-mmio、virtio-blk、devtmpfs、根文件系统支持均先保留。
+# 保存与构建：按 5.2 执行 linux-update-defconfig，再执行 linux-rebuild 与顶层 make。启动同一 boot.sh 进行回归。
+# 输出阅读：本步骤是人工决策过程，讲义不会宣称所有无驱动链接的设备都可关闭。若某功能原本关闭，则记录没有可删内容。对学习者来说，“确认保留理由”与“成功删掉一项”同样有价值。
+
+# Ubuntu 终端 · 保存驱动改动、重建并回归。
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" linux-update-defconfig
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" linux-rebuild
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" -j"$JOBS"
+sh "$S5/boot.sh" "$CUT" "$S5/data.ext4" ext4
+# linux-update-defconfig：把菜单改动保存回候选自己的 board/linux.config。
+# linux-rebuild：重新编译、安装内核，不会自动执行全部应用测试。
+# 顶层 make：刷新交付镜像，不能拿旧 Image 检查新配置。
+# sh boot.sh … ext4：使用相同 CPU、RAM、设备和数据盘，先确认前一个实例已退出，再运行。
+# 输出阅读：若启动失败，记录最后成功阶段，切回 BASE 复核，再回退最近驱动变更。启动成功后还要确认控制台、/data 和后台日志持续增长。
+
+# 菜单动作、完整参数解释、输出含义与验收要求见对应网页。

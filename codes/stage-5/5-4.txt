@@ -1,0 +1,50 @@
+# 5.4 精简库与用户空间配置
+# 分环境阅读清单，请逐条执行，不要直接 bash 此文件。
+# 完成候选构建。宿主使用 Ubuntu 的 readelf 读取 AArch64 ELF，它可以检查文件而不运行程序。本课不在宿主执行目标动态程序，也不使用宿主 ldd 判断目标依赖。
+
+# Ubuntu 终端 · 每个新宿主终端先准备变量。
+LAB4="$HOME/linux-lab/stage-4"
+S5="$HOME/linux-lab/stage-5"
+SRC="$LAB4/buildroot-2025.02.20"
+BASE="$S5/out-base"
+CUT="$S5/out-trim"
+EXT_BASE="$S5/external-base"
+EXT_CUT="$S5/external-trim"
+JOBS=2
+# LAB4 / S5：上一阶段与本阶段的工作目录，分别保留输入和对照结果。$HOME 展开为当前用户家目录。
+# SRC：沿用固定版本 Buildroot 2025.02.20 的源码，目录中应有 Makefile。
+# BASE / CUT：基线与试验的独立输出目录。赋值只保存路径，不创建目录。
+# EXT_BASE / EXT_CUT：两份外部树，各有自己的源码、overlay 和配置，避免修改候选时污染基线。
+# JOBS=2：后面 -j"$JOBS" 展开为 -j2，先限制并行作业数量。
+# 变量=值 / "$变量"：赋值等号两侧不加空格。双引号允许展开变量，并把展开后的路径保持为一个参数。每个新宿主终端都重新执行本段。
+# 输出阅读：这些赋值只在当前 Shell 保存值。它们不会创建目录或启动构建。后续 Ubuntu 命令使用这些变量，QEMU 内的 Shell 不会继承它们。
+
+# Ubuntu 终端 · 读取程序解释器与直接共享库依赖。
+readelf -l "$CUT/target/usr/bin/sampler"
+readelf -d "$CUT/target/usr/bin/sampler"
+# readelf：读取 ELF 文件结构的工具。它不会执行 ARM 程序。
+# -l：小写字母 l，读取程序头。动态 ELF 的 INTERP 段记录加载器路径。
+# -d：读取动态节，NEEDED 项是此 ELF 的直接依赖。
+# sampler 路径：这是目标 rootfs 安装树中的程序，不是 host/bin 下的宿主工具。
+# 输出阅读：示例按 AArch64 glibc 动态链接展示。若工具链使用 musl，解释器与库名应按实际输出核对。静态 ELF 可没有 INTERP，也可能报告没有动态节。NEEDED 只列直接依赖，依赖库还可能继续引用其他库，需要递归检查。
+
+# Ubuntu 终端 · 核对目标库入口和机器架构。
+ls -l "$CUT/target/lib"
+ls -l "$CUT/target/usr/lib"
+readelf -h "$CUT/target/usr/bin/sampler"
+# ls -l 两个目录：分别列出 /lib 与 /usr/lib 的文件和符号链接。目录可能通过链接合并，应跟随实际链接关系核对。
+# readelf -h：显示 ELF 文件头，h 表示 header。
+# Class / Machine：分别说明 ELF 位宽类别与机器架构，不能拿 x86-64 库代替 AArch64 库。
+# 输出阅读：省略号表示讲义只保留需要观察的部分。链接名称存在还不够，目标也必须存在于目标根目录的解析范围内。例如 /lib/libc.so.6 指向另一名字时要检查最终文件，不要用宿主的绝对路径解析结果误判目标根。
+
+# QEMU 来宾 · 在来宾验证配置与可写目录。
+cat /etc/fstab
+ls -ld /run /tmp /data
+/usr/bin/sampler
+# cat /etc/fstab：读取挂载配置，省略字段应在自己的文件里逐列检查。
+# ls -ld：-l 详细格式，-d 显示目录本身。/tmp 末尾 t 表示 sticky bit，目录常用权限 1777。
+# /run /tmp /data：分别用于运行状态、临时文件、持久记录。只读根下要由可写挂载提供相应位置。
+# /usr/bin/sampler：实际运行程序检验加载链，成功输出后还需核对后台服务。
+# 输出阅读：目录名称存在不代表挂载正确。执行 mount 核对 /run 的 tmpfs 与 /data 的 ext4，再检查新记录。sampler 的固定输出证明此时加载器及必要共享库能够参与运行；它不覆盖未来插件、网络解析或所有错误分支。
+
+# 菜单动作、完整参数解释、输出含义与验收要求见对应网页。

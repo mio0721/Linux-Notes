@@ -1,0 +1,43 @@
+# 6.2 固件、启动文件与设备树
+# 分环境阅读清单，不要整段 bash 执行。
+# 本课先在固定版本源码中阅读板级文件。6.3 构建后，再查看 images 中的最终生成文件。树莓派 4B 路径与 QEMU virt 不互换。
+
+# Ubuntu 宿主终端 · 每个新的 Ubuntu 宿主终端先准备变量。
+S6="$HOME/linux-lab/stage-6"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+PI_OUT="$S6/out-rpi4"
+EXT="$S6/external"
+JOBS=2
+# S6 / SRC：本阶段工作目录与沿用的固定版本 Buildroot 源码。$HOME 展开成家目录，在 WSL 的 Linux 文件系统内构建。
+# PI_OUT：树莓派 4B 的独立输出目录，与阶段 4、5 的 QEMU 输出分开。
+# EXT：本阶段新建的项目外部树，不复制 QEMU 专用 inittab、fstab 或 /dev/vdb 配置。
+# JOBS=2：后面的 -j"$JOBS" 允许两个构建作业。
+# 变量=值 / "$变量"：赋值时等号两侧不加空格，读取时加 $。双引号保护展开后的路径成为一个参数。赋值本身不创建目录；新宿主终端需重新执行本段。
+# 输出阅读：变量仅在当前 Shell 保存，既不会创建目录，也不会编译系统。树莓派和 Windows PowerShell 不会继承这些普通 Shell 变量。
+
+# Ubuntu 宿主终端 · 读固件配置和内核命令行输入。
+cat "$SRC/board/raspberrypi/config_4_64bit.txt"
+cat "$SRC/board/raspberrypi/cmdline.txt"
+# cat：concatenate，将文件内容写到终端。第一份配置还有注释与显存设置，示例只保留关键行。
+# config_4_64bit.txt：Buildroot 提供的 4B 64 位固件配置输入，安装到启动介质时成为 config.txt。
+# cmdline.txt：给 Linux 的启动参数文本，应保持一条逻辑行，各参数用空格隔开。
+# board/raspberrypi4-64：固定版本中它链接到 raspberrypi 目录，故源码阅读使用实际共享目录；不要仅凭网络上的路径 404 就断言构建缺文件。
+# 输出阅读：config 中 kernel=Image 让固件选择此内核文件，arm_64bit=1 选择 64 位启动；dtoverlay=miniuart-bt 用于把主 PL011 给串口控制台。cmdline 的 root 指第二个 SD 分区，console=tty1 是显示终端，console=ttyAMA0,115200 是串口控制台。配置生效范围与最终输入应结合生成产物核对。
+
+# Ubuntu 宿主终端 · 读整盘镜像如何组装。
+cat "$SRC/board/raspberrypi/genimage.cfg.in"
+sed -n '1,100p' "$SRC/board/raspberrypi/post-image.sh"
+# genimage.cfg.in：模板描述 FAT 启动分区和 Linux 根分区如何装进 sdcard.img，不是设备树。
+# sed -n '1,100p'：stream editor，-n 关闭默认打印，1,100p 只打印第 1 到第 100 行。
+# post-image.sh：在文件系统镜像生成后调用 genimage 组装整盘镜像。它属于构建过程，不在树莓派每次开机运行。
+# 输出阅读：32M 是固定模板的启动分区容量。sdcard.img 包含分区布局，而 rootfs.ext4 仅包含根分区内容，boot.vfat 仅包含启动分区内容。不能用 rootfs.ext4 替代整盘镜像烧录并期望固件自动找到所有启动文件。
+
+# Ubuntu 宿主终端 · 构建后核对实际交付文件。
+ls -l "$PI_OUT/images"
+cat "$PI_OUT/images/rpi-firmware/config.txt"
+cat "$PI_OUT/images/rpi-firmware/cmdline.txt"
+# ls -l images：本命令实际打印属性，示例只列关键名称。这里是构建后检查，首次阅读可等 6.3 完成再运行。
+# bcm2711-rpi-4-b.dtb：供 4B 使用的设备树二进制，不要拿 QEMU 的设备描述替代。
+# rpi-firmware/config.txt / cmdline.txt：构建后的最终文件，应与预期自定义输入比较。更改项目输入后需重建，旧产物不会自动更新。
+# 输出阅读：sdcard.img 是后续烧录对象。可能还生成其他板型的 DTB，不代表应该随意删除当前配置列出的文件。若固件文件超过启动分区容量，genimage 会失败，需要调整布局而不是忽略错误。
+

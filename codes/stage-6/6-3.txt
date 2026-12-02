@@ -1,0 +1,64 @@
+# 6.3 构建板级镜像
+# 分环境阅读清单，不要整段 bash 执行。
+# Ubuntu 22.04 已具备阶段 4 的 Buildroot 构建依赖，SRC 为固定版本源码。PI_OUT 首次应不存在。本课保持可读写 ext4 根和 /var/log/sampler.log，先建立实机基线，不套用阶段 5 的只读 QEMU 根。
+
+# Ubuntu 宿主终端 · 每个新的 Ubuntu 宿主终端先准备变量。
+S6="$HOME/linux-lab/stage-6"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+PI_OUT="$S6/out-rpi4"
+EXT="$S6/external"
+JOBS=2
+# S6 / SRC：本阶段工作目录与沿用的固定版本 Buildroot 源码。$HOME 展开成家目录，在 WSL 的 Linux 文件系统内构建。
+# PI_OUT：树莓派 4B 的独立输出目录，与阶段 4、5 的 QEMU 输出分开。
+# EXT：本阶段新建的项目外部树，不复制 QEMU 专用 inittab、fstab 或 /dev/vdb 配置。
+# JOBS=2：后面的 -j"$JOBS" 允许两个构建作业。
+# 变量=值 / "$变量"：赋值时等号两侧不加空格，读取时加 $。双引号保护展开后的路径成为一个参数。赋值本身不创建目录；新宿主终端需重新执行本段。
+# 输出阅读：变量仅在当前 Shell 保存，既不会创建目录，也不会编译系统。树莓派和 Windows PowerShell 不会继承这些普通 Shell 变量。
+
+# Ubuntu 宿主终端 · 先创建脚本下载位置。
+mkdir -p "$S6"
+# mkdir：make directory，创建目录。
+# -p "$S6"：连同缺少的父目录一起创建；已有目录时保留，不清空内容。双引号保护工作区路径。
+# 输出阅读：创建目录不会自动下载文件。先完成本步，将准备脚本保存到此目录，再运行下一组命令。
+
+# Ubuntu 宿主终端 · 新建本阶段独立外部树。
+sh "$S6/prepare-project.sh" "$S6"
+# 先下载：从本页下载 prepare-project.sh 到 S6。先 mkdir -p "$S6" 创建下载位置，脚本在文件夹已存在时仍可下载，但 external 必须尚未存在。
+# sh 脚本 "$S6"：用 Shell 解释准备脚本，将本阶段绝对路径作为第一个参数。
+# 脚本保护：若 external 已存在就退出，不覆盖已有项目。它只创建本阶段文件，不下载源码、不启动构建、不操作磁盘介质。
+# 生成内容：包括外部树入口、sampler 包、完整 C 源码、采集服务与 Dropbear 的密钥认证配置。下方可展开所有代码。
+# 输出阅读：打印 Prepared 表示文件已写好，不代表 ARM 程序已编译。S99sampler 使用 /var/log/sampler.log，本阶段可写根保证该位置可持久保存。外部树不包含 QEMU 专用 inittab 或 fstab。
+
+# Ubuntu 宿主终端 · 恢复 4B 64 位板级配置，再选择课程软件。
+test ! -e "$PI_OUT" && make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" raspberrypi4_64_defconfig
+make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" menuconfig
+# test ! -e "$PI_OUT" &&：输出目录不存在时才初始化。若已经存在，先检查来源，不要盲目恢复覆盖自己的配置。
+# raspberrypi4_64_defconfig：官方固定板级配置，使用 cortex-a72 和 Raspberry Pi 内核，不能用 qemu_aarch64_virt_defconfig 替代。
+# menuconfig：在顶层菜单保留 BusyBox init，getty 端口改为 ttyAMA0；设置本地 root 密码，避免启用远程服务时保留空密码账户。密码配置与散列属于本地敏感输入，不放进公开示例。
+# $(BR2_EXTERNAL_LAB_PATH)：在菜单输入框原样填写，是 Buildroot 展开的项目路径，不在终端直接执行。
+# sampler / libgpiod tools / usbutils：构建采集程序、GPIO 工具和 USB 观察工具。确认 BusyBox 的 ip、ping、ps、tail、mount、dirname 和服务所需命令可用。
+# 256M：根 ext4 镜像的逻辑容量，留出观察工具与后续 SSH 的空间。不是自动占满整张卡。保留默认板级后处理脚本与固件路径。
+# 输出阅读：示例是菜单操作清单，不是程序打印。使用 / 搜索 BR2_PACKAGE_SAMPLER、BR2_PACKAGE_LIBGPIOD_TOOLS、BR2_PACKAGE_USBUTILS 可以核对选项。默认有线 DHCP 接口为 eth0，先不配置 Wi-Fi。第一次基线暂不启用 Dropbear，6.6 再完整加入并验证。
+
+# Ubuntu 宿主终端 · 构建并保存顶层配置。
+make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" -j"$JOBS"
+make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" savedefconfig BR2_DEFCONFIG="$EXT/board/rpi4_defconfig"
+# 顶层 make：没有指定包目标时执行默认完整构建，首次下载与编译较久。
+# -C / O / BR2_EXTERNAL：分别指定源码目录、树莓派输出目录与项目外部树，三者应在每条命令中保持一致。
+# -j"$JOBS"：Shell 先展开变量，当前是 -j2，限制构建并行。
+# savedefconfig：保存非默认顶层选择。后续定制内核和 BusyBox 时，内部配置仍需各自保存。
+# root 密码字段：保存的配置可能含密码或散列，先本地妥善保留。公开课程不提供真实凭据，不能直接把含个人认证信息的配置公开。
+# 输出阅读：构建结束后检查实际 sdcard.img，不能仅凭日志某一行 OK 判断完成。将镜像散列、固定版本与项目输入配对保存。网络下载失败时先重试或定位源问题，不用改成别的版本掩盖复现差异。
+
+# Ubuntu 宿主终端 · 检查交付物并复制给 Windows 烧录。
+ls -lh "$PI_OUT/images/sdcard.img" "$PI_OUT/images/Image" "$PI_OUT/images/rootfs.ext4"
+sha256sum "$PI_OUT/images/sdcard.img" > "$S6/records/sdcard-SHA256SUMS"
+WIN_OUT="/mnt/c/Users/Public/Linux-Lab"
+mkdir -p "$WIN_OUT"
+cp "$PI_OUT/images/sdcard.img" "$WIN_OUT/rpi4-stage6.img"
+# ls -lh：-l 显示属性，-h 使用便于阅读的单位。sdcard.img 含启动与根分区，通常大于单独 rootfs.ext4。
+# sha256sum … > 文件：计算整盘镜像散列并保存。> 创建或截断这个记录文件，不写实体卡。
+# WIN_OUT：示例为 Windows 公共目录在 WSL 的挂载路径，可以换成自己确认的 Windows 文件夹。仅导出构建结果，源码仍留在 Linux 文件系统。
+# cp 源 目标：复制普通镜像文件，同名目标会覆盖，重用前先保存想保留的旧镜像。不能把目标写成未知 /dev/设备。
+# 输出阅读：Windows 中应看到 C:\Users\Public\Linux-Lab\rpi4-stage6.img。这一步只复制文件，尚未烧录实验卡。需要更强核对时，用 Windows Get-FileHash -Algorithm SHA256 检查复制前后散列。
+

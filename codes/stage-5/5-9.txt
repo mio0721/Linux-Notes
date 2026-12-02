@@ -1,0 +1,86 @@
+# 5.9 比较裁剪前后表现
+# 分环境阅读清单，请逐条执行，不要直接 bash 此文件。
+# 5.2～5.7 的候选配置均已保存，应用与启动测试通过。本课从候选输入建立新的 FINAL 输出目录，避免增量残留影响结论。保留基线与最终结果即可，临时输出的清理由你确认后自行安排。
+
+# Ubuntu 终端 · 每个新宿主终端先准备变量。
+LAB4="$HOME/linux-lab/stage-4"
+S5="$HOME/linux-lab/stage-5"
+SRC="$LAB4/buildroot-2025.02.20"
+BASE="$S5/out-base"
+CUT="$S5/out-trim"
+EXT_BASE="$S5/external-base"
+EXT_CUT="$S5/external-trim"
+JOBS=2
+# LAB4 / S5：上一阶段与本阶段的工作目录，分别保留输入和对照结果。$HOME 展开为当前用户家目录。
+# SRC：沿用固定版本 Buildroot 2025.02.20 的源码，目录中应有 Makefile。
+# BASE / CUT：基线与试验的独立输出目录。赋值只保存路径，不创建目录。
+# EXT_BASE / EXT_CUT：两份外部树，各有自己的源码、overlay 和配置，避免修改候选时污染基线。
+# JOBS=2：后面 -j"$JOBS" 展开为 -j2，先限制并行作业数量。
+# 变量=值 / "$变量"：赋值等号两侧不加空格。双引号允许展开变量，并把展开后的路径保持为一个参数。每个新宿主终端都重新执行本段。
+# 输出阅读：这些赋值只在当前 Shell 保存值。它们不会创建目录或启动构建。后续 Ubuntu 命令使用这些变量，QEMU 内的 Shell 不会继承它们。
+
+# Ubuntu 终端 · 保存三层最终配置输入。
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" linux-update-defconfig
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" busybox-update-config
+make -C "$SRC" O="$CUT" BR2_EXTERNAL="$EXT_CUT" savedefconfig BR2_DEFCONFIG="$EXT_CUT/board/trim_defconfig"
+# linux-update-defconfig：保存候选 Linux 内部配置。要求已使用自定义配置路径。
+# busybox-update-config：保存 BusyBox 内部配置，防止只修改工作目录。
+# savedefconfig：保存 Buildroot 顶层选择，目标路径明确为候选外部树下 trim_defconfig。
+# 输出阅读：这组操作保存输入，不能替代构建和验收。把候选外部树、固定源码版本、补丁与所引用文件一起保留。若路径仍指向旧目录，换环境时可能读取错误的输入。
+
+# Ubuntu 终端 · 从新的输出目录完整构建最终镜像。
+FINAL="$S5/out-final"
+test ! -e "$FINAL" && make -C "$SRC" O="$FINAL" BR2_EXTERNAL="$EXT_CUT" BR2_DEFCONFIG="$EXT_CUT/board/trim_defconfig" defconfig
+make -C "$SRC" O="$FINAL" BR2_EXTERNAL="$EXT_CUT" -j"$JOBS"
+# FINAL=…：本次新的最终输出目录。若已经存在，先换一个未使用的路径。
+# test ! -e "$FINAL" &&：仅不存在时初始化。若条件不通过，不要直接运行下一行，先核对原因或换新路径。
+# BR2_EXTERNAL / BR2_DEFCONFIG：恢复候选的项目树和最终精简配置。
+# make -j"$JOBS"：完整重建，基线目录与输入保持不动。
+# 输出阅读：重新编译会占用磁盘与时间。它能排除禁用包后旧 target 仍有文件这一类残留，使大小和功能比较更可信。实际产物存在后，再执行后面的测量。
+
+# Ubuntu 终端 · 比较镜像长度并记录结果身份。
+python3 "$S5/compare-images.py" "$BASE/images" "$FINAL/images"
+sha256sum "$FINAL/images/Image" "$FINAL/images/rootfs.ext4" > "$S5/records/final-SHA256SUMS"
+# python3 脚本 基线 候选：下载本页 compare-images.py 到 S5。它逐项读取普通文件的逻辑字节长度，不运行 ARM 镜像。
+# before / after / delta / change：基线、候选、候选减基线、百分比变化。负值才表示此口径变小。
+# sha256sum：对最终内核与 ext4 镜像计算 SHA-256，> 保存清单。若验收使用 squashfs，要追加该文件的散列。
+# 缺失项：任一侧没有同名文件就明确报告未比较，不能把缺失当作大小 0。
+# 输出阅读：示例 ext4 长度没变，可能是镜像容量固定，即使文件内容减少也仍保留同样容量。可以另外对比相同候选内容的 SquashFS，报告中应注明格式差异。散列标识本次文件，不能证明它启动成功。
+
+# Ubuntu 终端 · 启动最终干净构建的 ext4 镜像，进行同条件测量。
+sh "$S5/boot.sh" "$FINAL" "$S5/data.ext4" ext4
+# sh boot.sh：使用 5.1 下载的统一脚本。先确认旧实例正常关机并退出，确保同一数据盘没有并发使用者。
+# "$FINAL"：使用本课新建的最终输出，不再使用增量 CUT。CPU、RAM、设备参数保持一致。
+# "$S5/data.ext4" ext4：继续以同种根格式进行基线对照。若比较 SquashFS，应让两侧都生成、使用同种格式，并单独记录。
+# 基线复测：正常关机后将 FINAL 替换为 BASE，再运行同一来宾检查和相同等待流程。启动时间按同一起终点另测，不能用登录后读到的 uptime 代替。
+# 输出阅读：能登录只是功能回归的起点。记录根挂载、内存与采集状态，再做服务停止/启动和正常重启后的持久性验证。本实验脚本没有自动计时或自动判定通过，测试记录应由实际结果填写。
+
+# QEMU 来宾 · 按相同稳定条件记录来宾内存与功能。
+cat /proc/uptime
+grep -E '^(MemTotal|MemFree|MemAvailable|Buffers|Cached):' /proc/meminfo
+/usr/bin/sampler
+tail -n 3 /data/samples.log
+# /proc/uptime：第一项是来宾自启动以来秒数，第二项是所有 CPU 累计空闲秒数。此刻读到 60.25 不是“启动耗时 60.25 秒”。
+# grep -E … /proc/meminfo：只选取内存字段，^ 锚定行首，() 分组，| 表示或。kB 在此按 1024 字节理解。
+# MemAvailable：内核估计无需交换即可用于新应用的内存，比仅看 MemFree 更适合作为比较起点，但仍不是单个进程 RSS。
+# sampler / tail：分别验证单次运行和服务记录，间隔一段时间复读，确认新增。
+# 输出阅读：内存值为独立的教学数据，不能当作当前镜像实测。两侧都使用相同 CPU、RAM、根格式与设备，启动后等待相同时间，例如 60 秒，并保持采集服务工作。每套至少重复 5 次，记录中位数及范围，不把一次波动写成收益。
+
+# QEMU 来宾 · 检查停止、重新启动与正常关机，再用相同数据盘启动。
+/etc/init.d/S99sampler stop
+printf 'stop_status=%s\n' "$?"
+tail -n 3 /data/samples.log
+sleep 6
+tail -n 3 /data/samples.log
+/etc/init.d/S99sampler start
+sleep 6
+tail -n 3 /data/samples.log
+poweroff
+# S99sampler stop：要求服务此前正常运行。按 PID 文件与程序路径发送终止信号；若返回非零，先定位，不能当作通过。
+# printf … "$?"：立即打印停止操作的退出状态，避免被其他命令覆盖。
+# tail -n 3 / sleep 6：读末尾后等待 6 秒再读，应看到停止期间没有新增记录。sleep 的单位是秒，超过本程序的 5 秒周期。
+# S99sampler start：重新启动采集服务，再等待并读取日志，检查实际追加，而不是只看脚本返回。
+# poweroff：请求来宾正常关机。待 QEMU 退出，再用 FINAL 和同一数据盘重新启动，检查旧记录与新记录共存。
+# 输出阅读：sampler 的序号保存在进程内存，每次进程重新启动从 0 开始，因此追加记录出现 sample=0 并不等于日志被清空。应核对原有行仍在且文件继续增长。这是正常关机重启验收，不覆盖突然断电、介质损坏和长期压力测试。
+
+# 菜单动作、完整参数解释、输出含义与验收要求见对应网页。

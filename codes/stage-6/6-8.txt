@@ -1,0 +1,69 @@
+# 6.8 按用途裁剪与验收
+# 分环境阅读清单，不要整段 bash 执行。
+# 树莓派基线已通过启动、串口、有线 SSH、USB 与选定 GPIO 的实际检查。保持可用镜像和原卡，先保留维护工具与模拟采样。下面用 BOARD_FINAL 作为新的最终构建目录，不自动清理旧输出。
+
+# Ubuntu 宿主终端 · 每个新的 Ubuntu 宿主终端先准备变量。
+S6="$HOME/linux-lab/stage-6"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+PI_OUT="$S6/out-rpi4"
+EXT="$S6/external"
+JOBS=2
+# S6 / SRC：本阶段工作目录与沿用的固定版本 Buildroot 源码。$HOME 展开成家目录，在 WSL 的 Linux 文件系统内构建。
+# PI_OUT：树莓派 4B 的独立输出目录，与阶段 4、5 的 QEMU 输出分开。
+# EXT：本阶段新建的项目外部树，不复制 QEMU 专用 inittab、fstab 或 /dev/vdb 配置。
+# JOBS=2：后面的 -j"$JOBS" 允许两个构建作业。
+# 变量=值 / "$变量"：赋值时等号两侧不加空格，读取时加 $。双引号保护展开后的路径成为一个参数。赋值本身不创建目录；新宿主终端需重新执行本段。
+# 输出阅读：变量仅在当前 Shell 保存，既不会创建目录，也不会编译系统。树莓派和 Windows PowerShell 不会继承这些普通 Shell 变量。
+
+# 树莓派终端 · 把启动盘、网络、USB 和模块转成保留证据。
+cat /proc/partitions
+ls -l /sys/class/net/eth0/device/driver
+ls -l /sys/bus/usb/devices/*/driver
+cat /proc/modules
+# /proc/partitions：核对 SD 卡与根分区，不能因为使用 USB 键盘就以为根也由 USB 提供。
+# eth0/device/driver：查看网卡绑定的具体驱动，记录实际链接，而不是硬编码 QEMU 的 virtio-net。
+# USB */driver：遍历已存在的驱动链接，某些未绑定接口可能没有该文件；单项缺失要结合日志看。
+# /proc/modules：已加载模块列表不包含内置驱动。空列表不等于这些硬件不需要驱动。
+# 输出阅读：这是一组建立证据的观察，不是自动生成最小内核的脚本。还要保留时钟、中断、引脚控制、SD、根文件系统、串口等基础链。网卡、USB 与 GPIO 的依赖以当前板上绑定和实际任务为准。
+
+# Ubuntu 宿主终端 · 一次只做一类有明确理由的裁剪。
+make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" linux-menuconfig
+make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" busybox-menuconfig
+# linux-menuconfig：进入内核内部菜单，保留 SD 根、ext4、网络、PL011、USB 控制器及使用的设备类、GPIO 字符设备和 pinctrl。未知基础依赖先保留。
+# busybox-menuconfig：保留 init、getty/login、Shell、mount、hostname、dirname、mkdir、rm、sleep、tail、网络与服务需要的 applet/参数。
+# 候选示例：任务不使用音频或某个客户端时可检查是否启用，核对依赖后小步尝试。原本关闭则记录没有该项可删收益。
+# 输出阅读：在菜单中保存后，改动先落在组件工作目录。随后必须保存实际配置输入，才能在新输出复现。仅启动成功还不足以证明 USB、网络、GPIO 和服务路径都没有被破坏。
+
+# Ubuntu 宿主终端 · 首次建立本项目的组件配置文件。
+mkdir -p "$EXT/board"
+cp "$PI_OUT/build/linux-custom/.config" "$EXT/board/linux.config"
+cp "$PI_OUT/build/busybox-1.37.0/.config" "$EXT/board/busybox.config"
+make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" menuconfig
+# linux-custom：此板级配置使用固定自定义 Linux tarball，Buildroot 工作目录为 linux-custom。先 ls "$PI_OUT/build" 核对，不把 QEMU 的 linux-6.12.27 路径照搬过来。
+# cp .config：保存当前实际使用的完整配置到项目 board 目录。文件存在时会覆盖，先保留想比较的旧输入。
+# menuconfig 中内核配置：选择 Using a custom (def)config file，路径设 $(BR2_EXTERNAL_LAB_PATH)/board/linux.config。保留原内核版本、DTB 与板级脚本。
+# BusyBox 配置路径：设置为 $(BR2_EXTERNAL_LAB_PATH)/board/busybox.config。填写后保存顶层配置。
+# 输出阅读：先创建文件，再让 Buildroot 引用，避免它读取不存在的路径。此时虽然原始内核是自定义 tarball，配置方式仍可独立选择项目自定义文件。之后的改动用 update 目标回写，不必每次重新 cp。
+
+# Ubuntu 宿主终端 · 保存三层输入并在新输出完整构建。
+make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" linux-update-defconfig
+make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" busybox-update-config
+make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" savedefconfig BR2_DEFCONFIG="$EXT/board/rpi4_defconfig"
+BOARD_FINAL="$S6/out-rpi4-final"
+test ! -e "$BOARD_FINAL" && make -C "$SRC" O="$BOARD_FINAL" BR2_EXTERNAL="$EXT" BR2_DEFCONFIG="$EXT/board/rpi4_defconfig" defconfig
+make -C "$SRC" O="$BOARD_FINAL" BR2_EXTERNAL="$EXT" -j"$JOBS"
+# linux-update-defconfig：保存内核精简配置到刚设定的项目文件。
+# busybox-update-config：保存 BusyBox 配置到项目路径。
+# savedefconfig：保存 Buildroot 顶层，包括组件配置路径与包选择。
+# BOARD_FINAL：新的输出目录。若 test 条件不通过，应先换新路径或核对已有结果，再执行最后一行。
+# defconfig / 完整 make：先从保存配置恢复，再完整构建，排除旧 target 残留影响。不要在这里把 O 指回 QEMU 输出。
+# 输出阅读：完整构建需要时间和磁盘。root 密码、公钥、主机密钥与私钥的保存范围要分别检查：私钥仍在 S6/ssh，不进镜像；公开项目输入前移除个人认证内容。完整复现还需保留源码版本、补丁和引用文件。
+
+# Ubuntu 宿主终端 · 记录最终文件身份与大小，再部署验收。
+sha256sum "$BOARD_FINAL/images/sdcard.img"
+ls -lh "$BOARD_FINAL/images/Image" "$BOARD_FINAL/images/rootfs.ext4" "$BOARD_FINAL/images/sdcard.img"
+# sha256sum：标识本次最终镜像。记录后按 6.3 的导出步骤把 PI_OUT 换为 BOARD_FINAL，再按 6.4 烧录。
+# ls -lh：查看人类可读的逻辑大小；需要精确比较时用 ls -l 的字节列。
+# 板上验证：按本课验收表和下方 board-check.sh 的命令逐条复测。相同硬件、供电、外设和工作负载下重复测量。
+# 输出阅读：镜像更小不保证启动更快或内存更省。新镜像若丢失 SSH、USB 或采集功能，则未满足本阶段用途。没有真实板上数据的项目写“未测”，不能用 QEMU 结果替代。
+

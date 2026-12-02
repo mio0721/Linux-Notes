@@ -1,0 +1,44 @@
+# 6.1 硬件与启动介质
+# 分环境阅读清单，不要整段 bash 执行。
+# 对象是树莓派 4B 8 GB。准备稳定的适配电源、独立 microSD 实验卡和读卡器；首次建议有 micro-HDMI 显示器与 USB 键盘，串口适配器在 6.5 介绍。保留原来能启动的卡，不覆盖现有工作系统。
+
+# Ubuntu 宿主终端 · 每个新的 Ubuntu 宿主终端先准备变量。
+S6="$HOME/linux-lab/stage-6"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+PI_OUT="$S6/out-rpi4"
+EXT="$S6/external"
+JOBS=2
+# S6 / SRC：本阶段工作目录与沿用的固定版本 Buildroot 源码。$HOME 展开成家目录，在 WSL 的 Linux 文件系统内构建。
+# PI_OUT：树莓派 4B 的独立输出目录，与阶段 4、5 的 QEMU 输出分开。
+# EXT：本阶段新建的项目外部树，不复制 QEMU 专用 inittab、fstab 或 /dev/vdb 配置。
+# JOBS=2：后面的 -j"$JOBS" 允许两个构建作业。
+# 变量=值 / "$变量"：赋值时等号两侧不加空格，读取时加 $。双引号保护展开后的路径成为一个参数。赋值本身不创建目录；新宿主终端需重新执行本段。
+# 输出阅读：变量仅在当前 Shell 保存，既不会创建目录，也不会编译系统。树莓派和 Windows PowerShell 不会继承这些普通 Shell 变量。
+
+# Ubuntu 宿主终端 · 在原生 Ubuntu 或已直通读卡器的虚拟机中识别介质。
+lsblk -o NAME,SIZE,MODEL,TRAN,TYPE,MOUNTPOINTS
+# lsblk：list block devices，列出块设备的树状关系。只读取信息，不格式化或写盘。
+# -o 列名：output，选择显示字段。NAME 名称，SIZE 容量，MODEL 型号，TRAN 传输方式，TYPE 设备层级，MOUNTPOINTS 挂载位置。
+# disk / part：disk 是整个设备，part 是其中的分区。树形缩进表示从属关系。
+# WSL2 的范围：WSL 默认显示的盘多为虚拟磁盘，不自动代表 Windows 读卡器。若未直通，就在 Windows 识别和烧录，本课不要求把读卡器接进 WSL。
+# 输出阅读：示例 sda 是宿主系统盘，sdb 才是此例读卡器，实际名称须通过插拔前后、型号和容量交叉确认。29.7G 是容量显示，不是“可写文件空间”。不能把讲义中的 sdb 直接当作自己电脑的目标。
+
+# Windows PowerShell · 在 Windows 中只读查看磁盘信息。
+Get-Disk | Select-Object Number,FriendlyName,BusType,Size,PartitionStyle
+# Get-Disk：PowerShell 获取 Windows 看到的磁盘对象。此命令不清空介质。
+# | Select-Object：把对象交给属性筛选器，显示磁盘编号、友好名称、总线、字节容量与分区表类型。这里的管道传递对象。
+# Number / Size：编号只在当前机器当前枚举下有效，Size 按字节显示。示例编号 3 不是固定的烧录目标。
+# 输出阅读：NVMe 系统盘与 USB 读卡器是两个不同对象。结合拔卡前后列表变化核对，烧录时仍须在 Imager 中再次选择对应实验卡。MBR/GPT 是分区表形式，并不是文件系统格式。
+
+# 树莓派终端 · 在树莓派现有可用 Linux 上认识板型和架构。
+tr -d '\000' < /proc/device-tree/model
+printf '\n'
+uname -m
+cat /proc/meminfo | head -n 3
+# tr -d '\000'：translate。-d 删除匹配字符，\000 表示 NUL。设备树字符串常带末尾 NUL，去掉后方便显示。
+# < /proc/device-tree/model：让该设备树属性文件成为标准输入。若没有现有可用系统，本组可等 6.4 首次启动后执行。
+# printf '\n'：补一个换行，避免没有换行的板型文字与后面的架构粘在一起。
+# uname -m：unix name，-m 输出内核报告的机器架构。aarch64 是 ARM64。
+# cat … | head -n 3：读取内存信息，再只显示前 3 行。这里 Shell 管道传递字节流。
+# 输出阅读：8 GB 板子的 MemTotal 不会精确等于标称容量，内核与固件保留等会影响可用范围。kB 在 /proc/meminfo 中按 1024 字节计量。输出为合成示例，不含实际设备序列号、主机名或个人地址。
+

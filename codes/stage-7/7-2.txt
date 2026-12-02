@@ -1,0 +1,57 @@
+# 7.2 集成采集程序
+# 分环境阅读清单，不要直接作为无人值守脚本执行。
+# 7.1 的外部树已复制。下载本课 sampler.c、S99sampler 和 check-log.py 到 S7/files。它们是阶段 7 的 v2 配套文件，不能与阶段 6 的同名旧版混用。
+
+# Ubuntu 宿主终端 · 每个新的 Ubuntu 宿主终端先准备变量。
+S6="$HOME/linux-lab/stage-6"
+S7="$HOME/linux-lab/stage-7"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+OUT="$S7/out-rpi4"
+EXT="$S7/external"
+KEY="$S6/ssh/id_ed25519"
+JOBS=2
+# S6 / S7：上一阶段与最终项目的路径；$HOME 为家目录。保留阶段 6 基线，阶段 7 在独立目录修改。
+# SRC / OUT / EXT：固定 Buildroot 源码、此次独立输出、项目外部树。三种职责不能混为一个目录。
+# KEY：沿用 6.6 的客户端私钥路径，仅保存在宿主。板子授权公钥随外部树保留，私钥不进入镜像和项目归档。
+# JOBS=2：后续 -j"$JOBS" 展开为 -j2，限制并行作业。
+# 赋值与引号：等号两侧不能加空格，双引号内仍展开变量并保护路径。每个新宿主终端先执行本段，树莓派不继承这些普通变量。
+# 输出阅读：赋值不会创建目录或编译；只有后面的明确命令才产生对应操作。板上命令在树莓派执行，宿主命令在 Ubuntu 执行。
+
+# Ubuntu 宿主终端 · 把新版本装入候选项目。
+install -m 644 "$S7/files/sampler.c" "$EXT/package/sampler/src/sampler.c"
+install -m 755 "$S7/files/S99sampler" "$EXT/board/overlay/etc/init.d/S99sampler"
+# install -m 644：复制 C 源码并设所有者可读写、其他人可读。目标文件会覆盖，已在 7.1 另存阶段 6 输入。
+# install -m 755：复制启动脚本并给执行权限；所有者 rwx，其余 r-x。
+# sampler-v2.log：新服务使用新日志路径与 /run/sampler-v2.pid。旧 sampler.log 留给旧格式归档。
+# 同名文件：这里是项目输入更新，不是直接在宿主 /usr/bin 安装程序，也不修改电脑的开机服务。
+# 输出阅读：更新源文件不会自动修改板上的程序。后面需要新输出构建、导出整盘镜像并重新烧录实验卡。重新部署前导出需要保留的旧日志。
+
+# Ubuntu 宿主终端 · 从已保存的树莓派配置构建新版本。
+test ! -e "$OUT" && make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXT" BR2_DEFCONFIG="$EXT/board/rpi4_defconfig" defconfig
+make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXT" -j"$JOBS"
+# test ! -e "$OUT" &&：仅新目录初始化。目录已有内容时先核对，不盲目继续下一条。
+# BR2_EXTERNAL / BR2_DEFCONFIG：使用阶段 7 的项目输入与其中保存的板级配置。
+# 默认完整 make：新输出会重新构建工具链、内核和软件包，首次耗时较长，磁盘预算按之前课程准备。
+# 已有候选再改源码：对已初始化的候选，执行 make … sampler-dirclean 再顶层 make 以同步 local 源；这不会替代最终新目录复现。
+# 输出阅读：部署沿用 6.3 导出和 6.4 烧录流程，把输出目录变量换为 OUT。保留阶段 6 的可恢复镜像。构建成功只能证明生成了文件，板上版本还需实际验证。
+
+# 树莓派终端 · 在板上验证新版本和一条独立记录。
+/usr/bin/sampler
+/usr/bin/sampler --once /tmp/stage7-once.log
+cat /tmp/stage7-once.log
+# sampler 无参数：固定输出用于识别 v2 与模拟数据后端，不写日志。
+# --once LOGFILE：只追加一条，完成文件与父目录同步后报告 committed。使用独立 /tmp 测试文件，避免与后台业务日志混写。
+# run / seq / mono_ms：run 组合本次启动 ID、PID 和进程开始的单调时钟；seq 从本次进程的 0 开始；mono_ms 是单调时间毫秒。
+# 重复执行：同一临时文件会追加多个不同 run 的 seq=0。启动 ID 与 PID 为本地运行信息，分享日志前按需要脱敏。
+# 输出阅读：示例 UUID 与 PID 均为编写的占位。committed 表示代码检查的 write、fsync、close 与父目录同步均返回成功，不是实机突然断电测试结论。/tmp 在本板配置中的持久性以实际挂载为准，业务持久验证使用 /var/log。
+
+# Ubuntu 宿主终端 · 导出完整新日志到宿主，检查格式与序号。
+PI_ADDR="请替换为树莓派实际局域网IP"
+ssh -i "$KEY" "root@$PI_ADDR" 'cat /var/log/sampler-v2.log' > "$S7/records/sampler-v2.log"
+python3 "$S7/files/check-log.py" "$S7/records/sampler-v2.log"
+# PI_ADDR：改为实际局域网地址。沿用阶段 6 的客户端密钥，首次或身份变化时先通过串口核对主机指纹。
+# ssh … 单引号命令：在板上运行 cat，只把日志内容写到宿主标准输出。避免依赖 Dropbear 未必提供的 SFTP 子系统。
+# > 本地路径：重定向发生在宿主，创建或截断本地快照文件，不改变板上日志。先确认 SSH 成功，再运行校验器。
+# check-log.py：用宿主 Python 读取整个 v2 日志，检查行格式、各 run 的 seq 连续性和单调时间。0 为通过，1 为内容问题，2 为文件不可读或空文件。
+# 输出阅读：valid_records 是语法有效的行数，runs 是不同运行标识数，issues 是问题数。应导出完整文件而非 tail 节选，否则首个序号不是 0 会被提示。生产进程正在写时快照末尾可能恰好截到半行，可正常停止后重取再判断是否真的损坏。
+

@@ -1,0 +1,53 @@
+# 7.3 开机自动运行
+# 分环境阅读清单，不要直接作为无人值守脚本执行。
+# 已部署 7.2 新镜像。服务由 BusyBox init→rcS→S99sampler 调用；本课不额外加入另一个并行启动入口。业务日志只由这一个后台实例写。
+
+# Ubuntu 宿主终端 · 每个新的 Ubuntu 宿主终端先准备变量。
+S6="$HOME/linux-lab/stage-6"
+S7="$HOME/linux-lab/stage-7"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+OUT="$S7/out-rpi4"
+EXT="$S7/external"
+KEY="$S6/ssh/id_ed25519"
+JOBS=2
+# S6 / S7：上一阶段与最终项目的路径；$HOME 为家目录。保留阶段 6 基线，阶段 7 在独立目录修改。
+# SRC / OUT / EXT：固定 Buildroot 源码、此次独立输出、项目外部树。三种职责不能混为一个目录。
+# KEY：沿用 6.6 的客户端私钥路径，仅保存在宿主。板子授权公钥随外部树保留，私钥不进入镜像和项目归档。
+# JOBS=2：后续 -j"$JOBS" 展开为 -j2，限制并行作业。
+# 赋值与引号：等号两侧不能加空格，双引号内仍展开变量并保护路径。每个新宿主终端先执行本段，树莓派不继承这些普通变量。
+# 输出阅读：赋值不会创建目录或编译；只有后面的明确命令才产生对应操作。板上命令在树莓派执行，宿主命令在 Ubuntu 执行。
+
+# 树莓派终端 · 确认开机脚本已启动新进程。
+ls -l /etc/init.d/S99sampler
+/etc/init.d/S99sampler status
+printf 'status=%s\n' "$?"
+tail -n 3 /var/log/sampler-v2.log
+# ls -l：检查脚本存在且有执行位，755 对应 rwxr-xr-x。
+# status / $?：状态查询为正在运行返回 0，未运行返回 3。要立即打印 $?，否则被后面的命令覆盖。
+# PIDFILE：/run/sampler-v2.pid 保存此服务进程号；脚本同时核对存活、进程名与非僵尸状态，不只看文件存在。
+# tail -n 3：查看新格式业务日志，间隔大于 5 秒复读以确认仍在增长。
+# 输出阅读：running 表示观察到对应进程，尚不等于每次 I/O 成功。日志持续增长与退出码是额外证据。PID 仅在当前系统当前时刻有效，不能把示例 420 写死到 kill 命令里。
+
+# 树莓派终端 · 验证重复启动与正常停止。
+/etc/init.d/S99sampler start
+/etc/init.d/S99sampler stop
+/etc/init.d/S99sampler status
+printf 'status=%s\n' "$?"
+/etc/init.d/S99sampler start
+# 重复 start：已运行时返回成功并报告 already running，不启动第二个写入者。
+# stop：先发 TERM，等待进程退出，成功后清理 PID 文件；最多等约 10 次检查，超时报告失败而不宣称停止。
+# status=3：服务未运行的约定返回码，不表示 Shell 损坏。
+# 再次 start：用新的 run 标识追加记录，旧日志不删除。
+# 输出阅读：等待停止期间，程序会尽力完成当前写入与同步。TERM 不等于立即断电。若停止超时，应保留 PID 与日志排查，不自动升级为 KILL 并宣称数据安全。
+
+# 树莓派终端 · 完成重新启动和正常关机复测。
+/etc/init.d/S99sampler restart
+sleep 6
+tail -n 3 /var/log/sampler-v2.log
+poweroff
+# restart：先调用 stop，成功后才 start。用 && 保证停止失败时不叠加启动。
+# sleep 6：给第一条及后续写入留时间，实际写入还受存储开销影响。
+# 旧记录：新 run 重新从 seq=0 开始，应保留旧 run 的完整行。
+# poweroff：正常关闭系统，等关机完成再上电，用 status 和完整日志验证开机启动与持久性。
+# 输出阅读：本项证明开机脚本和人工 restart 能工作。它不证明进程异常退出后自动重启。关机时 rcK 调用服务停止，程序自行处理 TERM，应用与系统关机链共同参与。
+

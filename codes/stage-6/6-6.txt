@@ -1,0 +1,71 @@
+# 6.6 网络与 SSH
+# 分环境阅读清单，不要整段 bash 执行。
+# 板子可通过串口或 HDMI 登录，先使用网线连接可信局域网，保留串口作为恢复通道。本课启用 Dropbear 与密钥认证。重新烧录会覆盖根中的日志、账户状态和 SSH 主机密钥，先保存需要的数据。
+
+# Ubuntu 宿主终端 · 每个新的 Ubuntu 宿主终端先准备变量。
+S6="$HOME/linux-lab/stage-6"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+PI_OUT="$S6/out-rpi4"
+EXT="$S6/external"
+JOBS=2
+# S6 / SRC：本阶段工作目录与沿用的固定版本 Buildroot 源码。$HOME 展开成家目录，在 WSL 的 Linux 文件系统内构建。
+# PI_OUT：树莓派 4B 的独立输出目录，与阶段 4、5 的 QEMU 输出分开。
+# EXT：本阶段新建的项目外部树，不复制 QEMU 专用 inittab、fstab 或 /dev/vdb 配置。
+# JOBS=2：后面的 -j"$JOBS" 允许两个构建作业。
+# 变量=值 / "$变量"：赋值时等号两侧不加空格，读取时加 $。双引号保护展开后的路径成为一个参数。赋值本身不创建目录；新宿主终端需重新执行本段。
+# 输出阅读：变量仅在当前 Shell 保存，既不会创建目录，也不会编译系统。树莓派和 Windows PowerShell 不会继承这些普通 Shell 变量。
+
+# Ubuntu 宿主终端 · 在宿主生成专用密钥，仅把公钥装入镜像。
+mkdir -p "$S6/ssh"
+KEY="$S6/ssh/id_ed25519"
+if [ -e "$KEY" ] || [ -e "$KEY.pub" ]; then printf 'Existing key: inspect before reuse\n'; else ssh-keygen -t ed25519 -f "$KEY" -C linux-lab; fi
+install -D -m 600 "$KEY.pub" "$EXT/board/overlay/root/.ssh/authorized_keys"
+chmod 700 "$EXT/board/overlay/root/.ssh"
+# mkdir -p / KEY=：准备本地密钥目录和私钥路径。该目录在外部树之外。
+# if … || …：任一私钥或公钥路径已存在就不重新生成，先检查是否是这次想用的密钥。|| 在条件里表示或。
+# ssh-keygen -t ed25519 -f … -C linux-lab：生成 Ed25519 密钥，-f 指保存路径，-C 添加注释。交互时设置自己保存的口令，课程不预设或公开口令。
+# "$KEY.pub"：仅公钥可进入授权列表。没有 .pub 后缀的文件是私钥，只留宿主。
+# install -D -m 600：创建需要的父目录并复制公钥，权限为所有者读写。目标 authorized_keys 会被替换，本例是一把专用钥匙。
+# chmod 700 .ssh：目录仅所有者可读、写、进入，符合认证文件权限要求。
+# 输出阅读：客户端密钥证明“谁来登录”，主机密钥证明“登录的是哪台设备”，两者不同。提示私钥口令不等于询问树莓派 root 密码。现有密钥不完整时先处理，不要继续复制不存在的公钥。
+
+# Ubuntu 宿主终端 · 启用 SSH 服务，生成并重新部署镜像。
+make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" menuconfig
+make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" -j"$JOBS"
+make -C "$SRC" O="$PI_OUT" BR2_EXTERNAL="$EXT" savedefconfig BR2_DEFCONFIG="$EXT/board/rpi4_defconfig"
+# menuconfig：/ 搜索 BR2_PACKAGE_DROPBEAR 并启用。确认 eth0 的 DHCP 配置保留，root 账户密码已按 6.3 设置。
+# DROPBEAR_ARGS="-s"：6.3 的 overlay 已提供 /etc/default/dropbear，-s 禁用密码认证，使用公钥认证；不要用放行空密码的参数绕过问题。
+# 顶层 make：把新包、overlay 和公钥装入新的整盘镜像。
+# savedefconfig：保存顶层配置，再按 6.3 导出和 6.4 烧录流程更新实验卡。重新烧录先备份日志。
+# 输出阅读：本步骤不能只在宿主编译后直接 SSH，板上仍可能运行旧卡内容。确认部署了新镜像，先通过串口登录，再接网线观察地址和服务。因根可写，Dropbear 可以在第一次连接时生成并保留主机密钥。
+
+# 树莓派终端 · 在板上检查网络链和 SSH 进程。
+ip link show eth0
+ip addr show eth0
+ip route
+ps | grep '[d]ropbear'
+# ip link show：检查链路设备，UP 为管理启用，LOWER_UP 通常表示底层链路就绪，仍不代表地址或互联网正常。
+# ip addr show：inet 后是 IPv4 地址及前缀长度。本页 192.0.2.* 为文档示例，必须用板子实际得到的局域网地址。
+# ip route：查看路由，default via 是默认网关。局域网 SSH 不一定经过默认网关。
+# ps | grep '[d]ropbear'：ps 列进程，正则 [d] 匹配 d，尽量避免把 grep 自己的参数也匹配出来。进程在不等于已通过认证。
+# 输出阅读：本课先检查有线 eth0。若没有地址，先看网线、交换机、接口和 DHCP，保留串口排错。192.0.2.20 是教学保留地址，不是让你照抄的设备地址。不要把 WSL 的虚拟网卡地址当成树莓派地址。
+
+# 树莓派终端 · 通过本地控制台核对 SSH 主机公钥指纹。
+mkdir -p /etc/dropbear
+test -f /etc/dropbear/dropbear_ed25519_host_key || dropbearkey -t ed25519 -f /etc/dropbear/dropbear_ed25519_host_key
+dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key
+# mkdir -p /etc/dropbear：6.3 保持根可写，正常启动的 S50dropbear 会处理该目录；此处核对持久位置。
+# test -f … ||：已有普通密钥文件时保留，不重新生成；不存在时才生成 Ed25519 主机密钥。
+# dropbearkey -t ed25519 -f …：生成服务端主机密钥，不是客户端登录密钥。
+# -y -f …：显示文件对应的公钥与指纹，不输出私钥内容。指纹通过本地可信控制台核对。
+# 输出阅读：真实输出会包含可识别的主机公钥指纹，课程示例用文字占位。首次 SSH 提示时与这里比较。若算法不同，应核对客户端实际展示算法对应的那把主机密钥，而不是比较两种算法的指纹。
+
+# Ubuntu 宿主终端 · 从 Ubuntu 连接板子。
+PI_ADDR="请替换为板子实际局域网IP"
+ssh -o HostKeyAlgorithms=ssh-ed25519 -i "$KEY" "root@$PI_ADDR"
+# PI_ADDR：先替换成 ip addr 显示的真实地址，不能原样使用占位文字或 192.0.2.20。
+# -o HostKeyAlgorithms=ssh-ed25519：此次明确请求 Ed25519 主机密钥，与串口读到的同算法指纹比较。
+# -i "$KEY"：指定本地客户端私钥。KEY 在本课第一组命令设置，新开终端要重新设置。
+# root@$PI_ADDR：root 是目标账号，@ 后为目标主机地址。双引号让整个目标作为一个参数。
+# 输出阅读：首次只有确认主机指纹一致后才接受。远程提示符出现后执行 uname -m 与 sampler 验证对象。重新烧录改变主机密钥时，先从串口核对原因，不使用禁用主机验证的选项来消掉警告。本课只在可信局域网使用，不设置公网端口转发。
+

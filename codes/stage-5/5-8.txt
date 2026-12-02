@@ -1,0 +1,53 @@
+# 5.8 定位裁剪造成的故障
+# 分环境阅读清单，请逐条执行，不要直接 bash 此文件。
+# 保留可启动 BASE 与对应输入。本课的两次故障只发生在来宾 /tmp 的自建示例中，不修改 /bin、/sbin、库文件或真实服务。启动故障表使用编写的日志节选练习分析。
+
+# Ubuntu 终端 · 每个新宿主终端先准备变量。
+LAB4="$HOME/linux-lab/stage-4"
+S5="$HOME/linux-lab/stage-5"
+SRC="$LAB4/buildroot-2025.02.20"
+BASE="$S5/out-base"
+CUT="$S5/out-trim"
+EXT_BASE="$S5/external-base"
+EXT_CUT="$S5/external-trim"
+JOBS=2
+# LAB4 / S5：上一阶段与本阶段的工作目录，分别保留输入和对照结果。$HOME 展开为当前用户家目录。
+# SRC：沿用固定版本 Buildroot 2025.02.20 的源码，目录中应有 Makefile。
+# BASE / CUT：基线与试验的独立输出目录。赋值只保存路径，不创建目录。
+# EXT_BASE / EXT_CUT：两份外部树，各有自己的源码、overlay 和配置，避免修改候选时污染基线。
+# JOBS=2：后面 -j"$JOBS" 展开为 -j2，先限制并行作业数量。
+# 变量=值 / "$变量"：赋值等号两侧不加空格。双引号允许展开变量，并把展开后的路径保持为一个参数。每个新宿主终端都重新执行本段。
+# 输出阅读：这些赋值只在当前 Shell 保存值。它们不会创建目录或启动构建。后续 Ubuntu 命令使用这些变量，QEMU 内的 Shell 不会继承它们。
+
+# QEMU 来宾 · 观察“找不到命令”的退出状态。
+sh -c 'command_that_does_not_exist_stage5'
+printf 'status=%s\n' "$?"
+# sh -c 字符串：新建一个 Shell 解释字符串中的命令，单引号保护字符串不被外层提前展开。
+# 自定义不存在的命令名：专门用于演示，通常不可能与系统已有命令重名。没有改动真实命令。
+# $?：紧接着展开上一条命令的退出状态。必须在其他命令覆盖前读取。
+# printf 'status=%s\n'：%s 接收状态值，\n 输出换行。$? 用双引号作为一个参数。
+# 输出阅读：127 通常是 Shell 查找命令失败。它提示要检查 PATH、命令入口和 applet。动态程序解释器缺失时也可能出现看似相似的 not found，要结合文件是否存在与 readelf 检查，不能只凭一句文字下结论。
+
+# QEMU 来宾 · 制造“文件存在，但解释器不存在”的独立示例。
+printf '#!/missing-stage5-interpreter\necho hello\n' > /tmp/stage5-bad-script
+chmod 755 /tmp/stage5-bad-script
+/tmp/stage5-bad-script
+printf 'status=%s\n' "$?"
+ls -l /tmp/stage5-bad-script
+# printf … > 文件：生成两行脚本，第一行 #! 指定了一个故意不存在的解释器。> 创建或截断这个特定临时文件。
+# chmod 755：所有者 rwx，组和其他用户 r-x，排除本示例的执行位问题。
+# 执行绝对路径：直接访问该文件，排除 PATH 找错命令的情况。
+# ls -l：最后证明文件与执行位存在。退出状态先打印，避免被 ls 覆盖。
+# 输出阅读：本例将失败状态示意为 127，有些 Shell 可能返回 126。错误措辞可能为 not found 或 required file not found，关键证据是文件存在但 #! 的解释器路径不存在。ELF 的 INTERP 缺失是相近的加载链问题。此演示只写 /tmp/stage5-bad-script，可以重启清除临时内容。
+
+# QEMU 来宾 · 系统还能登录时逐层核对证据。
+dmesg | tail -n 30
+mount
+tail -n 5 /data/samples.log
+# dmesg：读取内核环形日志。用户空间服务输出不一定进入这里。
+# | tail -n 30：管道把 dmesg 标准输出交给 tail，只显示末尾 30 行，早期错误可能被截掉，必要时检查完整日志。
+# mount：查看当前挂载事实，不能用 fstab 里“写了某项”替代。
+# tail -n 5：检查数据是否继续增长，结合多次读取判断服务是否运行。
+# 输出阅读：三个证据分别对应内核设备/文件系统、实际挂载、应用记录。某一次失败可能连带后面全失败，应先定位最早失效的一层。若根目录都没挂上，无法运行本组命令，此时应保存宿主看到的串口日志并回到基线。
+
+# 菜单动作、完整参数解释、输出含义与验收要求见对应网页。

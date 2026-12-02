@@ -1,0 +1,70 @@
+# 5.1 制定功能与资源清单
+# 分环境阅读清单，请逐条执行，不要直接 bash 此文件。
+# 先完成 4.10～4.11，确认只读根、/data 持久化、串口登录和采集服务均正常。阶段 5 保留该串口离线方案，不要求网络与 SSH。若阶段 4 尚未构建，可先阅读本阶段输出和原理，再回去完成基线。
+
+# Ubuntu 终端 · 每个新宿主终端先准备变量。
+LAB4="$HOME/linux-lab/stage-4"
+S5="$HOME/linux-lab/stage-5"
+SRC="$LAB4/buildroot-2025.02.20"
+BASE="$S5/out-base"
+CUT="$S5/out-trim"
+EXT_BASE="$S5/external-base"
+EXT_CUT="$S5/external-trim"
+JOBS=2
+# LAB4 / S5：上一阶段与本阶段的工作目录，分别保留输入和对照结果。$HOME 展开为当前用户家目录。
+# SRC：沿用固定版本 Buildroot 2025.02.20 的源码，目录中应有 Makefile。
+# BASE / CUT：基线与试验的独立输出目录。赋值只保存路径，不创建目录。
+# EXT_BASE / EXT_CUT：两份外部树，各有自己的源码、overlay 和配置，避免修改候选时污染基线。
+# JOBS=2：后面 -j"$JOBS" 展开为 -j2，先限制并行作业数量。
+# 变量=值 / "$变量"：赋值等号两侧不加空格。双引号允许展开变量，并把展开后的路径保持为一个参数。每个新宿主终端都重新执行本段。
+# 输出阅读：这些赋值只在当前 Shell 保存值。它们不会创建目录或启动构建。后续 Ubuntu 命令使用这些变量，QEMU 内的 Shell 不会继承它们。
+
+# Ubuntu 终端 · 复制两份独立项目输入。
+mkdir -p "$S5/records"
+test ! -e "$EXT_BASE" && cp -a "$LAB4/external" "$EXT_BASE"
+test ! -e "$EXT_CUT" && cp -a "$EXT_BASE" "$EXT_CUT"
+# mkdir -p：make directory。-p 创建缺失的父目录，已有目录不报错。records 用来保存记录。
+# test ! -e 路径：test 判断条件，! 取反，-e 检查路径存在。目标存在时返回非零，保护已有工作。
+# &&：仅左侧命令成功时执行右侧命令。三行要依次核对，某行失败后不要继续依赖它的操作。
+# cp -a 源 目标：copy。-a 归档复制，保留链接和权限等属性。目标不存在时创建一份外部树。不要把目标建在源里面。
+# 输出阅读：Shell 命令成功并不一定打印文字。目标存在时 test 返回 1 也通常不打印文字。用 ls 核对复制结果，并检查 board/baseline_defconfig、overlay/etc/inittab、fstab 与 S99sampler。基线与候选外部树的内容最初应相同。
+
+# Ubuntu 终端 · 从阶段 4 保存的基线构建对照镜像。
+test ! -e "$BASE/.config" && make -C "$SRC" O="$BASE" BR2_EXTERNAL="$EXT_BASE" BR2_DEFCONFIG="$EXT_BASE/board/baseline_defconfig" defconfig
+make -C "$SRC" O="$BASE" BR2_EXTERNAL="$EXT_BASE" menuconfig
+make -C "$SRC" O="$BASE" BR2_EXTERNAL="$EXT_BASE" -j"$JOBS"
+# test ! -e "$BASE/.config"：仅首次初始化空输出目录。若已经有配置，先检查其来源，不能把“未执行恢复”误当作已恢复。
+# make -C "$SRC"：读取源码目录的 Makefile，-C 表示先进入该目录。
+# O="$BASE"：Buildroot 的输出路径变量，构建结果进入基线目录。
+# BR2_EXTERNAL="$EXT_BASE"：使用冻结的基线外部树。检查原 defconfig 中 overlay 等路径使用 $(BR2_EXTERNAL_LAB_PATH)，若仍是阶段 4 的绝对路径，先改成当前外部树引用并保存。
+# BR2_DEFCONFIG=… defconfig：从指定精简配置初始化 .config。这个目标不构建完整镜像。
+# menuconfig：本组第二步进入菜单，核对 System configuration 的 Root filesystem overlay directories 为 $(BR2_EXTERNAL_LAB_PATH)/board/overlay，保留 BusyBox init、sampler，关闭 Dropbear；只读 overlay 来自已通过验收的 4.10。保存后再执行第三步。
+# -j"$JOBS"：允许两个并行作业。最后一行无包目标，执行默认完整构建。
+# 输出阅读：中间会打印下载、配置、编译和镜像生成日志，耗时取决于缓存与宿主性能。成功依据是命令退出状态与实际产物，不是日志中出现一次 done。新输出目录会重新构建工具链等内容，按磁盘空间安排实验，不必同时保存多套临时结果。
+
+# Ubuntu 终端 · 区分镜像逻辑长度和宿主实际占用。
+ls -l "$BASE/images/Image" "$BASE/images/rootfs.ext4"
+du -h "$BASE/images/rootfs.ext4"
+du -h --apparent-size "$BASE/images/rootfs.ext4"
+# ls -l：list 的详细格式。文件大小列按字节显示逻辑长度，示例 62914560 字节是 60 MiB。
+# du -h：disk usage，-h 以便于阅读的单位显示宿主分配的存储块。
+# --apparent-size：GNU du 按逻辑长度计量。稀疏文件可以逻辑上 60 MiB，宿主实际只分配 18 MiB。
+# 输出阅读：第一列权限后依次是硬链接数、所有者、组、字节数、修改时间和路径。这里省略的路径用 ... 表示，实际命令不会打印省略号。18M 与 60M 体现两个测量口径，不代表系统已经节省了 42 MiB 的来宾内存。
+
+# Ubuntu 终端 · 在前一个 QEMU 已退出后复制数据盘，并核对只读启动输入。
+test ! -e "$S5/data.ext4" && cp --sparse=always "$LAB4/data.ext4" "$S5/data.ext4"
+ls -l "$EXT_BASE/board/overlay/etc/inittab" "$EXT_BASE/board/overlay/etc/fstab" "$S5/data.ext4"
+# test ! -e … &&：仅目标不存在时复制，避免覆盖已有记录。若目标存在，先判断复用还是改新名字，不能默认为刚复制成功。
+# cp --sparse=always：GNU cp 尽量将零块保存为稀疏区域，复制逻辑内容，但减少宿主实际占用。复制前源盘不得由运行中的 QEMU 写入。
+# ls -l 三个文件：核对配置与数据镜像实际存在。读取 inittab 应无根 remount,rw，fstab 应有 /dev/vdb /data ext4，S99sampler 的 LOG 应为 /data/samples.log。
+# 输出阅读：文件大小只能证明复制出了普通文件，不证明其中 ext4 完好。来宾实际挂载、读写和正常重启后的记录才是功能证据。若不存在阶段 4 数据镜像，应先完成 4.10，不在这里对未知介质格式化。
+
+# Ubuntu 终端 · 启动离线基线并完成验收。
+sh "$S5/boot.sh" "$BASE" "$S5/data.ext4" ext4
+# sh "$S5/boot.sh"：先从本页下载 boot.sh 到 S5。sh 显式解释脚本，不要求 chmod +x。脚本完整代码及参数在下方展开。
+# "$BASE"：第一个参数指定输出目录，脚本从 images 读取 Image 与根镜像。
+# "$S5/data.ext4"：第二个参数是可写数据盘普通文件。先在 QEMU 关闭后执行 cp --sparse=always "$LAB4/data.ext4" "$S5/data.ext4"，目标应不存在；不要复制正在写入的磁盘。
+# ext4：第三个参数选择 rootfs.ext4。脚本把根盘设为只读，数据盘接到 /dev/vdb；固定 -net none 不创建网络设备。
+# 输出阅读：这是串口日志节选。看到 login 说明已经进入用户空间登录流程，还要登录 root，执行 /usr/bin/sampler，等待超过 5 秒并检查 /data/samples.log，poweroff 后再次启动确认旧记录仍在。OK 只是启动脚本的报告，不能代替应用实际写入验证。
+
+# 菜单动作、完整参数解释、输出含义与验收要求见对应网页。

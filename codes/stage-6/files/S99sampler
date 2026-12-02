@@ -1,0 +1,22 @@
+#!/bin/sh
+PIDFILE=/var/run/sampler.pid
+PROGRAM=/usr/bin/sampler
+LOG=/var/log/sampler.log
+case "$1" in
+    start)
+        mkdir -p /var/run "$(dirname "$LOG")"
+        start-stop-daemon -S -b -m -p "$PIDFILE" -x "$PROGRAM" -- --loop "$LOG"
+        ;;
+    stop)
+        start-stop-daemon -K -p "$PIDFILE" -x "$PROGRAM"
+        status=$?
+        if [ "$status" -eq 0 ]; then rm -f "$PIDFILE"; fi
+        exit "$status"
+        ;;
+    restart)
+        "$0" stop || exit $?
+        sleep 1
+        "$0" start
+        ;;
+    *) echo "usage: $0 {start|stop|restart}" >&2; exit 2 ;;
+esac

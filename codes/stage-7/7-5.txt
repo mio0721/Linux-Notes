@@ -1,0 +1,58 @@
+# 7.5 记录最终镜像与复现步骤
+# 分环境阅读清单，不要直接作为无人值守脚本执行。
+# 7.2～7.4 已按自己的环境完成或明确标为未测。最终配置和自定义内核、BusyBox 输入已经保存；未保存时先按 6.8 操作。下载 collect-release.sh 与 check-log.py 到同一 S7/files 目录。
+
+# Ubuntu 宿主终端 · 每个新的 Ubuntu 宿主终端先准备变量。
+S6="$HOME/linux-lab/stage-6"
+S7="$HOME/linux-lab/stage-7"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+OUT="$S7/out-rpi4"
+EXT="$S7/external"
+KEY="$S6/ssh/id_ed25519"
+JOBS=2
+# S6 / S7：上一阶段与最终项目的路径；$HOME 为家目录。保留阶段 6 基线，阶段 7 在独立目录修改。
+# SRC / OUT / EXT：固定 Buildroot 源码、此次独立输出、项目外部树。三种职责不能混为一个目录。
+# KEY：沿用 6.6 的客户端私钥路径，仅保存在宿主。板子授权公钥随外部树保留，私钥不进入镜像和项目归档。
+# JOBS=2：后续 -j"$JOBS" 展开为 -j2，限制并行作业。
+# 赋值与引号：等号两侧不能加空格，双引号内仍展开变量并保护路径。每个新宿主终端先执行本段，树莓派不继承这些普通变量。
+# 输出阅读：赋值不会创建目录或编译；只有后面的明确命令才产生对应操作。板上命令在树莓派执行，宿主命令在 Ubuntu 执行。
+
+# Ubuntu 宿主终端 · 冻结三层配置输入。
+make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXT" linux-update-defconfig
+make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXT" busybox-update-config
+make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXT" savedefconfig BR2_DEFCONFIG="$EXT/board/rpi4_defconfig"
+# linux-update-defconfig：保存候选 Linux 配置到已设定的项目自定义文件。要求 6.8 的路径配置已完成。
+# busybox-update-config：保存 applet 和参数功能选择。
+# savedefconfig：保存 Buildroot 顶层，包含版本、包、overlay、镜像与配置路径。
+# 源码与 overlay：C 程序和服务脚本是另外的输入，不能只保存三份配置就丢弃它们。
+# 输出阅读：项目外部树中的公钥、root 密码或散列可能关联个人认证信息，当前保存是私人复现输入，不能直接当作公开网页附件。客户端私钥始终留在 S6/ssh。
+
+# Ubuntu 宿主终端 · 在新的输出目录恢复并完整构建。
+REPRO="$S7/out-rpi4-repro"
+test ! -e "$REPRO" && make -C "$SRC" O="$REPRO" BR2_EXTERNAL="$EXT" BR2_DEFCONFIG="$EXT/board/rpi4_defconfig" defconfig
+make -C "$SRC" O="$REPRO" BR2_EXTERNAL="$EXT" -j"$JOBS"
+# REPRO：新的构建路径。若已存在，先换新目录或核对现有内容，不把跳过初始化当作成功恢复。
+# defconfig：从已保存顶层配置恢复，引用的组件配置与项目文件都应在 EXT 内可找到。
+# 完整 make：排除旧安装树残留。构建相同功能不保证每字节相同，字节可重复构建还涉及时间、路径与工具版本等因素。
+# 输出阅读：新镜像应按阶段 6 导出和烧录，实际板上复测。若源文件还在变化，就不能把这次构建称为冻结的最终输入，应重新整理版本与记录。
+
+# Ubuntu 宿主终端 · 收集本地私人交付目录和源码身份。
+sh "$S7/files/collect-release.sh" "$REPRO" "$EXT" "$S7/release-v1"
+sha256sum "$HOME/linux-lab/stage-4/buildroot-2025.02.20.tar.xz" > "$S7/release-v1/records/buildroot-source-SHA256SUMS"
+# 三个参数：依次为实际输出目录、项目外部树、新的归档目录。目标已存在会拒绝覆盖。
+# collect-release.sh：只复制普通镜像文件、配置、项目输入和校验工具，不烧录、不上传。完整代码在下方。
+# umask 077：限制新归档默认访问权限。里面可能有凭据配置，名称 private 明确它是本地私人材料。
+# sha256sum 源码归档：补记固定 Buildroot 原始下载归档的散列，路径沿用 4.1。文件缺失时先补齐来源，不写一个假散列。
+# 输出阅读：归档创建后，acceptance.txt 的所有试验默认 NOT TESTED。脚本不会把已有课程示例替你填写成通过。校验清单只覆盖明确列出的交付文件，后补的记录应另存证据。
+
+# Ubuntu 宿主终端 · 验证收集内容，并把未测项替换为有证据的记录。
+cd "$S7/release-v1"
+sha256sum -c SHA256SUMS
+cat records/acceptance.txt
+tar -tf inputs/project-private.tar.xz
+# cd：进入归档根，使散列清单内的相对路径按正确目录解释。新终端先准备变量。
+# sha256sum -c：check，逐项重新计算并比较清单。OK 只表示内容与记录一致，不表示板子通过了功能测试。
+# acceptance.txt：逐项写实际日期、环境、命令、原始日志位置与结果，未做就保留 NOT TESTED。不要仅批量替换文字。
+# tar -tf：-t 列归档内容，-f 指归档文件；这里只读，不解压和覆盖文件。
+# 输出阅读：输入归档应包含包源码、服务、overlay 和保存的配置。若要分享，另做剔除个人认证内容的公开模板，再从模板配置新凭据并验证；不要直接上传私人交付目录。
+

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>7.2 集成采集程序 · Linux 实验笔记</title><link href="../../assets/favicon.svg" rel="icon"/><link href="../../assets/style.css" rel="stylesheet"/><script defer="" src="../../assets/lab.js"></script><script defer="" src="../../assets/theme.js"></script><script defer="" src="../../assets/mobile-panels.js"></script><link href="../../assets/stage0-hints.css" rel="stylesheet"/><script defer="" src="../../assets/stage0-hints.js"></script></head><body class="stage0-hints"><header class="mast"><div class="mast-inner"><a class="brand" href="../../index.html">Linux 系统与嵌入式开发：从 Ubuntu 到树莓派</a><button aria-pressed="false" class="theme theme-toggle" id="theme-toggle" type="button"><span aria-hidden="true" class="theme-icon">☾</span><span class="theme-label">夜间模式</span></button></div></header><div class="layout has-problem"><nav aria-label="课程目录" class="sidebar"><div class="sidebar-title">课程总目录</div><a href="../../index.html">首页 · 课程目录</a><div class="group-label">按学习阶段查看</div><details class="nav-phase"><summary><span class="phase-title">阶段 0 · 环境准备与学习方法</span><small>第 0.1～0.4 课</small></summary><details class="nav-course"><summary><span class="course-number">0.1</span><span class="course-title">从树莓派认识嵌入式 Linux</span></summary><div class="nav-course-links"><a href="../stage-0/0-1.html">课程内容</a><a href="../../codes/stage-0/0-1.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">0.2</span><span class="course-title">分清 VMware、WSL2、QEMU 与实机</span></summary><div class="nav-course-links"><a href="../stage-0/0-2.html">课程内容</a><a href="../../codes/stage-0/0-2.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">0.3</span><span class="course-title">建立 Ubuntu 实验工作区</span></summary><div class="nav-course-links"><a href="../stage-0/0-3.html">课程内容</a><a href="../../codes/stage-0/0-3.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">0.4</span><span class="course-title">读终端输出，保留可复现实验记录</span></summary><div class="nav-course-links"><a href="../stage-0/0-4.html">课程内容</a><a href="../../codes/stage-0/0-4.html">实验命令</a></div></details></details><details class="nav-phase"><summary><span class="phase-title">阶段 1 · Linux 系统基础补桥</span><small>第 1.1～1.10 课</small></summary><details class="nav-course"><summary><span class="course-number">1.1</span><span class="course-title">沿目录树寻找系统信息</span></summary><div class="nav-course-links"><a href="../stage-1/1-1.html">课程内容</a><a href="../../codes/stage-1/1-1.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">1.2</span><span class="course-title">用户、用户组与权限位</span></summary><div class="nav-course-links"><a href="../stage-1/1-2.html">课程内容</a><a href="../../codes/stage-1/1-2.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">1.3</span><span class="course-title">通过 PID 观察和结束进程</span></summary><div class="nav-course-links"><a href="../stage-1/1-3.html">课程内容</a><a href="../../codes/stage-1/1-3.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">1.4</span><span class="course-title">从 PID 1 看 systemd 服务</span></summary><div class="nav-course-links"><a href="../stage-1/1-4.html">课程内容</a><a href="../../codes/stage-1/1-4.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">1.5</span><span class="course-title">软件包、依赖与模拟安装</span></summary><div class="nav-course-links"><a href="../stage-1/1-5.html">课程内容</a><a href="../../codes/stage-1/1-5.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">1.6</span><span class="course-title">分区、文件系统与挂载点</span></summary><div class="nav-course-links"><a href="../stage-1/1-6.html">课程内容</a><a href="../../codes/stage-1/1-6.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">1.7</span><span class="course-title">用管道和日志定位第一条错误</span></summary><div class="nav-course-links"><a href="../stage-1/1-7.html">课程内容</a><a href="../../codes/stage-1/1-7.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">1.8</span><span class="course-title">沿接口、地址和路由理解 SSH</span></summary><div class="nav-course-links"><a href="../stage-1/1-8.html">课程内容</a><a href="../../codes/stage-1/1-8.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">1.9</span><span class="course-title">Shell 怎样执行一条命令</span></summary><div class="nav-course-links"><a href="../stage-1/1-9.html">课程内容</a><a href="../../codes/stage-1/1-9.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">1.10</span><span class="course-title">进程的内存与文件描述符</span></summary><div class="nav-course-links"><a href="../stage-1/1-10.html">课程内容</a><a href="../../codes/stage-1/1-10.html">实验命令</a></div></details></details><details class="nav-phase"><summary><span class="phase-title">阶段 2 · 编译、链接与交叉编译</span><small>第 2.1～2.8 课</small></summary><details class="nav-course"><summary><span class="course-number">2.1</span><span class="course-title">用 GCC 生成程序</span></summary><div class="nav-course-links"><a href="../stage-2/2-1.html">课程内容</a><a href="../../codes/stage-2/2-1.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">2.2</span><span class="course-title">从预处理到链接</span></summary><div class="nav-course-links"><a href="../stage-2/2-2.html">课程内容</a><a href="../../codes/stage-2/2-2.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">2.3</span><span class="course-title">静态库与动态依赖</span></summary><div class="nav-course-links"><a href="../stage-2/2-3.html">课程内容</a><a href="../../codes/stage-2/2-3.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">2.4</span><span class="course-title">用 Makefile 重复构建</span></summary><div class="nav-course-links"><a href="../stage-2/2-4.html">课程内容</a><a href="../../codes/stage-2/2-4.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">2.5</span><span class="course-title">CPU 架构与 ELF</span></summary><div class="nav-course-links"><a href="../stage-2/2-5.html">课程内容</a><a href="../../codes/stage-2/2-5.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">2.6</span><span class="course-title">主机、目标与工具链</span></summary><div class="nav-course-links"><a href="../stage-2/2-6.html">课程内容</a><a href="../../codes/stage-2/2-6.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">2.7</span><span class="course-title">在模拟环境运行 ARM 程序</span></summary><div class="nav-course-links"><a href="../stage-2/2-7.html">课程内容</a><a href="../../codes/stage-2/2-7.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">2.8</span><span class="course-title">C 程序结构与内存补桥</span></summary><div class="nav-course-links"><a href="../stage-2/2-8.html">课程内容</a><a href="../../codes/stage-2/2-8.html">实验命令</a></div></details></details><details class="nav-phase"><summary><span class="phase-title">阶段 3 · 启动与系统组成</span><small>第 3.1～3.9 课</small></summary><details class="nav-course"><summary><span class="course-number">3.1</span><span class="course-title">从上电到命令行</span></summary><div class="nav-course-links"><a href="../stage-3/3-1.html">课程内容</a><a href="../../codes/stage-3/3-1.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">3.2</span><span class="course-title">固件与 U-Boot</span></summary><div class="nav-course-links"><a href="../stage-3/3-2.html">课程内容</a><a href="../../codes/stage-3/3-2.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">3.3</span><span class="course-title">内核、模块与驱动</span></summary><div class="nav-course-links"><a href="../stage-3/3-3.html">课程内容</a><a href="../../codes/stage-3/3-3.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">3.4</span><span class="course-title">用设备树描述硬件</span></summary><div class="nav-course-links"><a href="../stage-3/3-4.html">课程内容</a><a href="../../codes/stage-3/3-4.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">3.5</span><span class="course-title">根文件系统的组成</span></summary><div class="nav-course-links"><a href="../stage-3/3-5.html">课程内容</a><a href="../../codes/stage-3/3-5.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">3.6</span><span class="course-title">BusyBox 命令集</span></summary><div class="nav-course-links"><a href="../stage-3/3-6.html">课程内容</a><a href="../../codes/stage-3/3-6.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">3.7</span><span class="course-title">PID 1 与 init</span></summary><div class="nav-course-links"><a href="../stage-3/3-7.html">课程内容</a><a href="../../codes/stage-3/3-7.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">3.8</span><span class="course-title">跟读启动日志</span></summary><div class="nav-course-links"><a href="../stage-3/3-8.html">课程内容</a><a href="../../codes/stage-3/3-8.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">3.9</span><span class="course-title">完整启动案例与文件对应</span></summary><div class="nav-course-links"><a href="../stage-3/3-9.html">课程内容</a><a href="../../codes/stage-3/3-9.html">实验命令</a></div></details></details><details class="nav-phase"><summary><span class="phase-title">阶段 4 · QEMU 与 Buildroot</span><small>第 4.1～4.11 课</small></summary><details class="nav-course"><summary><span class="course-number">4.1</span><span class="course-title">模拟 CPU、设备与整机</span></summary><div class="nav-course-links"><a href="../stage-4/4-1.html">课程内容</a><a href="../../codes/stage-4/4-1.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">4.2</span><span class="course-title">手工组装最小 initramfs 系统</span></summary><div class="nav-course-links"><a href="../stage-4/4-2.html">课程内容</a><a href="../../codes/stage-4/4-2.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">4.3</span><span class="course-title">配置并构建 Buildroot 基础镜像</span></summary><div class="nav-course-links"><a href="../stage-4/4-3.html">课程内容</a><a href="../../codes/stage-4/4-3.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">4.4</span><span class="course-title">启动镜像并核对运行状态</span></summary><div class="nav-course-links"><a href="../stage-4/4-4.html">课程内容</a><a href="../../codes/stage-4/4-4.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">4.5</span><span class="course-title">认识构建产物与目录</span></summary><div class="nav-course-links"><a href="../stage-4/4-5.html">课程内容</a><a href="../../codes/stage-4/4-5.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">4.6</span><span class="course-title">配置保存、软件包重建与完整重建</span></summary><div class="nav-course-links"><a href="../stage-4/4-6.html">课程内容</a><a href="../../codes/stage-4/4-6.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">4.7</span><span class="course-title">加入自己的 C 程序</span></summary><div class="nav-course-links"><a href="../stage-4/4-7.html">课程内容</a><a href="../../codes/stage-4/4-7.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">4.8</span><span class="course-title">配置网络与远程访问</span></summary><div class="nav-course-links"><a href="../stage-4/4-8.html">课程内容</a><a href="../../codes/stage-4/4-8.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">4.9</span><span class="course-title">配置应用自动启动</span></summary><div class="nav-course-links"><a href="../stage-4/4-9.html">课程内容</a><a href="../../codes/stage-4/4-9.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">4.10</span><span class="course-title">只读根文件系统与可写数据</span></summary><div class="nav-course-links"><a href="../stage-4/4-10.html">课程内容</a><a href="../../codes/stage-4/4-10.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">4.11</span><span class="course-title">保存并复现构建基线</span></summary><div class="nav-course-links"><a href="../stage-4/4-11.html">课程内容</a><a href="../../codes/stage-4/4-11.html">实验命令</a></div></details></details><details class="nav-phase"><summary><span class="phase-title">阶段 5 · 系统裁剪与排错</span><small>第 5.1～5.9 课</small></summary><details class="nav-course"><summary><span class="course-number">5.1</span><span class="course-title">制定功能与资源清单</span></summary><div class="nav-course-links"><a href="../stage-5/5-1.html">课程内容</a><a href="../../codes/stage-5/5-1.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">5.2</span><span class="course-title">Kconfig、依赖与内核配置</span></summary><div class="nav-course-links"><a href="../stage-5/5-2.html">课程内容</a><a href="../../codes/stage-5/5-2.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">5.3</span><span class="course-title">裁剪 BusyBox 与软件包</span></summary><div class="nav-course-links"><a href="../stage-5/5-3.html">课程内容</a><a href="../../codes/stage-5/5-3.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">5.4</span><span class="course-title">精简库与用户空间配置</span></summary><div class="nav-course-links"><a href="../stage-5/5-4.html">课程内容</a><a href="../../codes/stage-5/5-4.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">5.5</span><span class="course-title">内置、模块与启动依赖</span></summary><div class="nav-course-links"><a href="../stage-5/5-5.html">课程内容</a><a href="../../codes/stage-5/5-5.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">5.6</span><span class="course-title">按硬件选择驱动</span></summary><div class="nav-course-links"><a href="../stage-5/5-6.html">课程内容</a><a href="../../codes/stage-5/5-6.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">5.7</span><span class="course-title">文件系统格式与压缩</span></summary><div class="nav-course-links"><a href="../stage-5/5-7.html">课程内容</a><a href="../../codes/stage-5/5-7.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">5.8</span><span class="course-title">定位裁剪造成的故障</span></summary><div class="nav-course-links"><a href="../stage-5/5-8.html">课程内容</a><a href="../../codes/stage-5/5-8.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">5.9</span><span class="course-title">比较裁剪前后表现</span></summary><div class="nav-course-links"><a href="../stage-5/5-9.html">课程内容</a><a href="../../codes/stage-5/5-9.html">实验命令</a></div></details></details><details class="nav-phase"><summary><span class="phase-title">阶段 6 · 树莓派 4B 实战</span><small>第 6.1～6.8 课</small></summary><details class="nav-course"><summary><span class="course-number">6.1</span><span class="course-title">硬件与启动介质</span></summary><div class="nav-course-links"><a href="../stage-6/6-1.html">课程内容</a><a href="../../codes/stage-6/6-1.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">6.2</span><span class="course-title">固件、启动文件与设备树</span></summary><div class="nav-course-links"><a href="../stage-6/6-2.html">课程内容</a><a href="../../codes/stage-6/6-2.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">6.3</span><span class="course-title">构建板级镜像</span></summary><div class="nav-course-links"><a href="../stage-6/6-3.html">课程内容</a><a href="../../codes/stage-6/6-3.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">6.4</span><span class="course-title">独立实验卡首次启动</span></summary><div class="nav-course-links"><a href="../stage-6/6-4.html">课程内容</a><a href="../../codes/stage-6/6-4.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">6.5</span><span class="course-title">通过串口观察启动</span></summary><div class="nav-course-links"><a href="../stage-6/6-5.html">课程内容</a><a href="../../codes/stage-6/6-5.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">6.6</span><span class="course-title">网络与 SSH</span></summary><div class="nav-course-links"><a href="../stage-6/6-6.html">课程内容</a><a href="../../codes/stage-6/6-6.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">6.7</span><span class="course-title">验证 USB 与 GPIO</span></summary><div class="nav-course-links"><a href="../stage-6/6-7.html">课程内容</a><a href="../../codes/stage-6/6-7.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">6.8</span><span class="course-title">按用途裁剪与验收</span></summary><div class="nav-course-links"><a href="../stage-6/6-8.html">课程内容</a><a href="../../codes/stage-6/6-8.html">实验命令</a></div></details></details><details class="nav-phase" open=""><summary><span class="phase-title">阶段 7 · 综合项目</span><small>第 7.1～7.5 课</small></summary><details class="nav-course"><summary><span class="course-number">7.1</span><span class="course-title">定义采集任务与验收标准</span></summary><div class="nav-course-links"><a href="7-1.html">课程内容</a><a href="../../codes/stage-7/7-1.html">实验命令</a></div></details><details class="nav-course" open=""><summary><span class="course-number">7.2</span><span class="course-title">集成采集程序</span></summary><div class="nav-course-links"><a class="active" href="7-2.html">课程内容</a><a href="../../codes/stage-7/7-2.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">7.3</span><span class="course-title">开机自动运行</span></summary><div class="nav-course-links"><a href="7-3.html">课程内容</a><a href="../../codes/stage-7/7-3.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">7.4</span><span class="course-title">断电重启与故障恢复验证</span></summary><div class="nav-course-links"><a href="7-4.html">课程内容</a><a href="../../codes/stage-7/7-4.html">实验命令</a></div></details><details class="nav-course"><summary><span class="course-number">7.5</span><span class="course-title">记录最终镜像与复现步骤</span></summary><div class="nav-course-links"><a href="7-5.html">课程内容</a><a href="../../codes/stage-7/7-5.html">实验命令</a></div></details></details></nav><main class="main"><div class="eyebrow">阶段 7 / 第 7.2 课 · 课程内容</div><h1>集成采集程序</h1><p class="lead">加入可识别的运行记录、完整写入检查、同步与容量上限。</p><p><a href="../../codes/stage-7/7-2.html">查看实验命令</a></p><h2>本课环境与前置条件</h2><p>7.1 的外部树已复制。下载本课 sampler.c、S99sampler 和 check-log.py 到 S7/files。它们是阶段 7 的 v2 配套文件，不能与阶段 6 的同名旧版混用。</p><p>宿主 Ubuntu 22.04，固定 Buildroot 2025.02.20，目标树莓派 4B 64 位。输出为独立编写的教学示例，UUID、PID、地址与结果数值均不代表本机实测。命令按宿主与板端分别执行。</p><section class="command-explanations"><h2>逐条读懂命令和输出</h2><p>Ubuntu 宿主终端</p><h3 class="command-sequence"><code>S6="$HOME/linux-lab/stage-6"
+S7="$HOME/linux-lab/stage-7"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+OUT="$S7/out-rpi4"
+EXT="$S7/external"
+KEY="$S6/ssh/id_ed25519"
+JOBS=2</code><button aria-controls="7-2-cmd-0" aria-haspopup="dialog" aria-label="详细解释命令" class="command-explain-button" data-explain="7-2-cmd-0" title="详细解释命令" type="button">i</button></h3><p>每个新的 Ubuntu 宿主终端先准备变量。</p><div class="output-example"><span class="explanation-hint"><button aria-controls="7-2-out-0" aria-describedby="output-fields-7-2-0" aria-haspopup="dialog" aria-label="解释输出" class="output-explain-button" data-explain="7-2-out-0" title="解释输出" type="button">i</button><span class="explanation-hint-text" id="output-fields-7-2-0" role="tooltip"><span class="hint-command">（没有输出）</span><span class="hint-parts"><span class="hint-part"><code class="hint-token">无输出</code><span class="hint-meaning">变量初始化将实验路径与参数保存在当前 Shell</span></span></span><span class="hint-footnote">这里先看每部分的作用；点击蓝色图标，打开完整解释。</span></span></span><pre><code>（没有输出）</code></pre></div><p>Ubuntu 宿主终端</p><h3 class="command-sequence"><code>install -m 644 "$S7/files/sampler.c" "$EXT/package/sampler/src/sampler.c"
+install -m 755 "$S7/files/S99sampler" "$EXT/board/overlay/etc/init.d/S99sampler"</code><button aria-controls="7-2-cmd-1" aria-haspopup="dialog" aria-label="详细解释命令" class="command-explain-button" data-explain="7-2-cmd-1" title="详细解释命令" type="button">i</button></h3><p>把新版本装入候选项目。</p><div class="output-example"><span class="explanation-hint"><button aria-controls="7-2-out-1" aria-describedby="output-fields-7-2-1" aria-haspopup="dialog" aria-label="解释输出" class="output-explain-button" data-explain="7-2-out-1" title="解释输出" type="button">i</button><span class="explanation-hint-text" id="output-fields-7-2-1" role="tooltip"><span class="hint-command">成功时通常没有输出。</span><span class="hint-parts"><span class="hint-part"><code class="hint-token">无输出</code><span class="hint-meaning">install 成功时更新项目源码与服务脚本</span></span></span><span class="hint-footnote">这里先看每部分的作用；点击蓝色图标，打开完整解释。</span></span></span><pre><code>成功时通常没有输出。</code></pre></div><p>Ubuntu 宿主终端</p><h3 class="command-sequence"><code>test ! -e "$OUT" &amp;&amp; make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXT" BR2_DEFCONFIG="$EXT/board/rpi4_defconfig" defconfig
+make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXT" -j"$JOBS"</code><button aria-controls="7-2-cmd-2" aria-haspopup="dialog" aria-label="详细解释命令" class="command-explain-button" data-explain="7-2-cmd-2" title="详细解释命令" type="button">i</button></h3><p>从已保存的树莓派配置构建新版本。</p><div class="output-example"><span class="explanation-hint"><button aria-controls="7-2-out-2" aria-describedby="output-fields-7-2-2" aria-haspopup="dialog" aria-label="解释输出" class="output-explain-button" data-explain="7-2-out-2" title="解释输出" type="button">i</button><span class="explanation-hint-text" id="output-fields-7-2-2" role="tooltip"><span class="hint-command">新的 .config 和完整构建日志，最终 images/sdcard.img 包含 sampler v2 与新服务脚本。</span><span class="hint-parts"><span class="hint-part"><code class="hint-token">.config</code><span class="hint-meaning">新项目构建配置</span></span><span class="hint-part"><code class="hint-token">sdcard.img</code><span class="hint-meaning">含 v2 程序和服务的整盘镜像</span></span></span><span class="hint-footnote">这里先看每部分的作用；点击蓝色图标，打开完整解释。</span></span></span><pre><code>新的 .config 和完整构建日志，最终 images/sdcard.img 包含 sampler v2 与新服务脚本。</code></pre></div><p>树莓派终端</p><h3 class="command-sequence"><code>/usr/bin/sampler
+/usr/bin/sampler --once /tmp/stage7-once.log
+cat /tmp/stage7-once.log</code><button aria-controls="7-2-cmd-3" aria-haspopup="dialog" aria-label="详细解释命令" class="command-explain-button" data-explain="7-2-cmd-3" title="详细解释命令" type="button">i</button></h3><p>在板上验证新版本和一条独立记录。</p><div class="output-example"><span class="explanation-hint"><button aria-controls="7-2-out-3" aria-describedby="output-fields-7-2-3" aria-haspopup="dialog" aria-label="解释输出" class="output-explain-button" data-explain="7-2-out-3" title="解释输出" type="button">i</button><span class="explanation-hint-text" id="output-fields-7-2-3" role="tooltip"><span class="hint-command">count=3 average=22.0 source=sim version=2
+committed seq=0
+…</span><span class="hint-parts"><span class="hint-part"><code class="hint-token">version / source</code><span class="hint-meaning">程序版本与模拟来源</span></span><span class="hint-part"><code class="hint-token">committed seq</code><span class="hint-meaning">确认写入的记录编号</span></span><span class="hint-part"><code class="hint-token">run / mono_ms</code><span class="hint-meaning">运行标识与单调时钟毫秒值</span></span></span><span class="hint-footnote">这里先看每部分的作用；点击蓝色图标，打开完整解释。</span></span></span><pre><code>count=3 average=22.0 source=sim version=2
+committed seq=0
+run=11111111-2222-4333-8444-555555555555:420:10000 seq=0 mono_ms=10000 average=22.0 source=sim</code></pre></div><p>Ubuntu 宿主终端</p><h3 class="command-sequence"><code>PI_ADDR="请替换为树莓派实际局域网IP"
+ssh -i "$KEY" "root@$PI_ADDR" 'cat /var/log/sampler-v2.log' &gt; "$S7/records/sampler-v2.log"
+python3 "$S7/files/check-log.py" "$S7/records/sampler-v2.log"</code><button aria-controls="7-2-cmd-4" aria-haspopup="dialog" aria-label="详细解释命令" class="command-explain-button" data-explain="7-2-cmd-4" title="详细解释命令" type="button">i</button></h3><p>导出完整新日志到宿主，检查格式与序号。</p><div class="output-example"><span class="explanation-hint"><button aria-controls="7-2-out-4" aria-describedby="output-fields-7-2-4" aria-haspopup="dialog" aria-label="解释输出" class="output-explain-button" data-explain="7-2-out-4" title="解释输出" type="button">i</button><span class="explanation-hint-text" id="output-fields-7-2-4" role="tooltip"><span class="hint-command">valid_records=12 runs=2 issues=0</span><span class="hint-parts"><span class="hint-part"><code class="hint-token">valid_records</code><span class="hint-meaning">校验通过的记录数</span></span><span class="hint-part"><code class="hint-token">runs</code><span class="hint-meaning">不同运行会话数</span></span><span class="hint-part"><code class="hint-token">issues</code><span class="hint-meaning">发现的问题数</span></span></span><span class="hint-footnote">这里先看每部分的作用；点击蓝色图标，打开完整解释。</span></span></span><pre><code>valid_records=12 runs=2 issues=0</code></pre></div></section><h2>下载并读懂配套代码</h2><p>保存 <a download="" href="../../codes/stage-7/files/sampler.c">sampler.c</a>、<a download="" href="../../codes/stage-7/files/S99sampler">S99sampler</a> 和 <a download="" href="../../codes/stage-7/files/check-log.py">check-log.py</a> 到 S7/files。此处文件为 v2，按本课安装后再构建。</p><details class="answer"><summary>展开完整 C 程序与关键调用</summary><pre><code>#define _POSIX_C_SOURCE 200809L
+#include &lt;errno.h&gt;
+#include &lt;fcntl.h&gt;
+#include &lt;signal.h&gt;
+#include &lt;stdio.h&gt;
+#include &lt;string.h&gt;
+#include &lt;sys/stat.h&gt;
+#include &lt;sys/types.h&gt;
+#include &lt;time.h&gt;
+#include &lt;unistd.h&gt;
+
+#define MAX_LOG_BYTES (1024 * 1024)
+static volatile sig_atomic_t running = 1;
+
+static void stop_sampling(int signo)
+{
+    (void)signo;
+    running = 0;
+}
+
+static long long monotonic_ms(void)
+{
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC, &amp;t) &lt; 0) return -1;
+    return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+static int sync_fd(int fd)
+{
+    int rc;
+    do { rc = fsync(fd); } while (rc &lt; 0 &amp;&amp; errno == EINTR);
+    return rc;
+}
+
+static int sync_parent(const char *path)
+{
+    char parent[4096];
+    if (strlen(path) &gt;= sizeof(parent)) { errno = ENAMETOOLONG; return -1; }
+    strcpy(parent, path);
+    char *slash = strrchr(parent, '/');
+    if (!slash) strcpy(parent, ".");
+    else if (slash == parent) parent[1] = '\0';
+    else *slash = '\0';
+    int fd = open(parent, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd &lt; 0) return -1;
+    int rc = sync_fd(fd);
+    int saved = errno;
+    if (close(fd) &lt; 0 &amp;&amp; rc == 0) return -1;
+    errno = saved;
+    return rc;
+}
+
+static int append_record(const char *path, const char *record, size_t len)
+{
+    int fd = open(path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NOFOLLOW, 0640);
+    if (fd &lt; 0) { perror("open log"); return 3; }
+    struct stat st;
+    if (fstat(fd, &amp;st) &lt; 0) { perror("stat log"); close(fd); return 4; }
+    if (!S_ISREG(st.st_mode)) {
+        fprintf(stderr, "log must be a regular file\n"); close(fd); return 4;
+    }
+    if (st.st_size &gt; MAX_LOG_BYTES - (off_t)len) {
+        fprintf(stderr, "log limit reached (1 MiB); archive before restart\n");
+        close(fd); return 5;
+    }
+    size_t done = 0;
+    while (done &lt; len) {
+        ssize_t n = write(fd, record + done, len - done);
+        if (n &lt; 0 &amp;&amp; errno == EINTR) continue;
+        if (n &lt;= 0) {
+            if (n == 0) errno = EIO;
+            perror("write log"); close(fd); return 4;
+        }
+        done += (size_t)n;
+    }
+    if (sync_fd(fd) &lt; 0) { perror("sync log"); close(fd); return 4; }
+    if (close(fd) &lt; 0) { perror("close log"); return 4; }
+    if (sync_parent(path) &lt; 0) { perror("sync parent"); return 4; }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc == 1) { puts("count=3 average=22.0 source=sim version=2"); return 0; }
+    if (argc != 3 || (strcmp(argv[1], "--once") &amp;&amp; strcmp(argv[1], "--loop"))) {
+        fprintf(stderr, "usage: sampler [--once LOGFILE | --loop LOGFILE]\n");
+        return 2;
+    }
+    int once = strcmp(argv[1], "--once") == 0;
+    char boot[80];
+    FILE *fp = fopen("/proc/sys/kernel/random/boot_id", "r");
+    if (!fp) { perror("read boot id"); return 6; }
+    if (!fgets(boot, sizeof(boot), fp)) { fclose(fp); return 6; }
+    fclose(fp);
+    boot[strcspn(boot, "\r\n")] = '\0';
+    long long start = monotonic_ms();
+    if (start &lt; 0) { perror("clock"); return 6; }
+    struct sigaction sa;
+    memset(&amp;sa, 0, sizeof(sa));
+    sa.sa_handler = stop_sampling;
+    sigemptyset(&amp;sa.sa_mask);
+    if (sigaction(SIGTERM, &amp;sa, NULL) &lt; 0 || sigaction(SIGINT, &amp;sa, NULL) &lt; 0) {
+        perror("signal setup"); return 6;
+    }
+    unsigned long seq = 0;
+    while (running) {
+        char line[320];
+        long long now = monotonic_ms();
+        if (now &lt; 0) { perror("clock"); return 6; }
+        int n = snprintf(line, sizeof(line),
+            "run=%s:%ld:%lld seq=%lu mono_ms=%lld average=22.0 source=sim\n",
+            boot, (long)getpid(), start, seq, now);
+        if (n &lt; 0 || (size_t)n &gt;= sizeof(line)) return 6;
+        int rc = append_record(argv[2], line, (size_t)n);
+        if (rc) return rc;
+        if (once) { printf("committed seq=%lu\n", seq); return 0; }
+        ++seq;
+        struct timespec delay = {5, 0};
+        while (running &amp;&amp; nanosleep(&amp;delay, &amp;delay) &lt; 0) {
+            if (errno != EINTR) { perror("sleep"); return 6; }
+        }
+    }
+    return 0;
+}
+</code></pre><table class="command-parameter-table"><thead><tr><th>这一部分</th><th>作用</th></tr></thead><tbody><tr><td><code>_POSIX_C_SOURCE</code></td><td>声明使用的 POSIX 接口集合，使相关函数与常量声明可见。</td></tr><tr><td><code>sigaction / sig_atomic_t</code></td><td>信号处理函数只设可原子访问的标志；实际 I/O 留在正常控制流。</td></tr><tr><td><code>CLOCK_MONOTONIC</code></td><td>读取单调时间，单位转换为毫秒，不能当作真实日期。</td></tr><tr><td><code>/proc/sys/kernel/random/boot_id</code></td><td>本程序使用内核提供的启动 ID；需保留 /proc 与对应 sysctl 接口，读取失败返回 6。它与进程 PID、起始单调时间组成 run。</td></tr><tr><td><code>open 标志</code></td><td>O_WRONLY 写、O_CREAT 不存在时建、O_APPEND 追加、O_CLOEXEC 避免意外继承、O_NOFOLLOW 拒绝最后一级符号链接。0640 是创建权限，仍受 umask 影响。</td></tr><tr><td><code>fstat / S_ISREG</code></td><td>检查已打开对象是普通文件并读取长度；拒绝下一条会超出 1 MiB 的写入。约定每日志单写入者。</td></tr><tr><td><code>write 循环 / EINTR</code></td><td>返回值可能小于请求长度，所以累计已写字节，剩余部分继续写；信号中断时重试。</td></tr><tr><td><code>fsync 文件与父目录</code></td><td>先检查文件同步，再处理目录项同步；任何一步报错都不报告 committed。</td></tr><tr><td><code>nanosleep</code></td><td>写入后等待 5 秒，可被信号打断；这不是固定截止时间的实时采样。</td></tr><tr><td><code>退出码</code></td><td>0 成功，2 用法，3 打开日志失败，4 文件/I/O/同步失败，5 容量上限，6 运行准备或元信息失败。</td></tr></tbody></table></details><details class="answer"><summary>展开只读日志校验器</summary><pre><code>#!/usr/bin/env python3
+"""Read a complete v2 log without modifying it. No hardware access."""
+import argparse
+from pathlib import Path
+import re
+
+RECORD = re.compile(
+    r'run=([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:\d+:\d+) '
+    r'seq=(\d+) mono_ms=(\d+) average=22\.0 source=sim'
+)
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('log', type=Path)
+    args = parser.parse_args()
+    try:
+        raw = args.log.read_bytes()
+    except OSError as exc:
+        print(f'cannot read log: {exc}')
+        return 2
+    if not raw:
+        print('empty log: no evidence')
+        return 2
+    problems, valid, runs = [], 0, {}
+    if not raw.endswith(b'\n'):
+        problems.append('last line is incomplete (missing newline)')
+    for number, line in enumerate(raw.splitlines(), 1):
+        try:
+            match = RECORD.fullmatch(line.decode('ascii'))
+        except UnicodeDecodeError:
+            match = None
+        if not match:
+            problems.append(f'line {number}: invalid record')
+            continue
+        run, seq, mono = match.group(1), int(match.group(2)), int(match.group(3))
+        previous = runs.get(run)
+        if previous is None and seq != 0:
+            problems.append(f'line {number}: run does not start at seq=0')
+        if previous is not None and (seq != previous[0] + 1 or mono &lt; previous[1]):
+            problems.append(f'line {number}: sequence gap/duplicate or clock regression')
+        runs[run] = (seq, mono)
+        valid += 1
+    print(f'valid_records={valid} runs={len(runs)} issues={len(problems)}')
+    for issue in problems:
+        print(issue)
+    return 1 if problems else 0
+
+if __name__ == '__main__':
+    raise SystemExit(main())
+</code></pre></details><h2>动手验证</h2><p>先读对应命令和输出小窗，再逐条操作。遇到失败先定位，不继续依赖步骤。分环境下载清单包含人工与菜单动作，不能作为无人值守脚本整段执行。</p><a download="" href="../../codes/stage-7/7-2.txt">下载本课分环境步骤</a><section class="system-principles"><h2>原理与实例</h2><h3>日志需要分清是哪次运行</h3><p>旧程序只写 sample=0、sample=1，重新启动后又从 0 开始，难以判断是否丢记录。v2 为每次进程加入 run，包含启动 ID、PID 和开始时间；同一次 run 内 seq 应逐条加一，跨 run 可以重新从 0 开始。</p><p>单调时钟适合比较同一次启动中的先后顺序，不受墙上时钟校时影响，但不能当作真实日期。跨重启的时间不能直接相减，因此 run 同时记录启动 ID。真实业务若需要绝对时间，还要设计时间同步与未校时状态。</p><h3>write 返回后不等于已经通过掉电测试</h3><p>open 得到文件描述符，write 将字节交给内核，数据可能仍在缓存。v2 检查短写并补写，处理 EINTR，再用 fsync 请求同步文件，close 后同步父目录，覆盖新文件目录项需要落盘的情况。</p><pre><code>生成记录 → 检查长度/容量 → open O_APPEND → 完整 write
+          → fsync 文件 → close → fsync 父目录 → 返回成功</code></pre><h3>错误必须停止伪成功</h3><p>打开失败返回 3，写入、文件类型、同步或关闭失败返回 4，达到上限返回 5，运行元信息或时钟等准备失败返回 6。调用者可按退出码区分故障类别，日志里也保留 stderr 文字。</p><p>某条写入失败时，文件可能已经有部分内容，返回错误不会自动回滚。因此校验器只读检查，不自动截断或修复。先保留证据，再决定隔离、归档或恢复，而不是重试时默默覆盖坏记录。</p><h3>有同步仍需真实介质验证</h3><p>fsync 要求内核与设备报告完成，但电源异常、介质实现和文件系统问题仍需要实机试验。每条记录同步会增加 I/O 和磨损，实际采样间隔也包括同步开销。本课程先让语义易观察，再根据设备需求考虑批量提交的损失窗口。</p><p>这份实现约定每个日志由单个采样进程写，服务幂等启动减少重复实例。它不是多进程事务日志，也没有自动轮转。到容量上限后停止，必须按维护步骤导出与归档，再重新启动。</p><h3>解释与思考</h3><p>校验器检查通过，能证明断电一定不会丢任何记录吗？</p><details class="answer"><summary>展开解析</summary><p>不能。它检查拿到的内容和序号，不能观察未返回、未提交或从未写出的样本，也不能代替实机掉电测试。</p></details></section><p>参考资料：<a href="https://man7.org/linux/man-pages/man2/fsync.2.html">官方文档与接口说明</a></p><div class="next"><a href="../../lessons/stage-7/7-1.html">← 上一课</a><a href="../../lessons/stage-7/7-3.html">下一课 →</a></div></main><aside aria-label="本节练习" class="problem-rail"><h2>本节练习</h2><p>校验器检查通过，能证明断电一定不会丢任何记录吗？</p><details class="answer"><summary>核对答案</summary><p>不能。它检查拿到的内容和序号，不能观察未返回、未提交或从未写出的样本，也不能代替实机掉电测试。</p></details></aside></div><dialog aria-labelledby="7-2-cmd-0-title" class="command-dialog" id="7-2-cmd-0"><header class="command-dialog-header"><h2 id="7-2-cmd-0-title"><code>S6="$HOME/linux-lab/stage-6"
+S7="$HOME/linux-lab/stage-7"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+OUT="$S7/out-rpi4"
+EXT="$S7/external"
+KEY="$S6/ssh/id_ed25519"
+JOBS=2</code></h2><button aria-label="关闭详细解释" class="command-dialog-close" type="button">×</button></header><div class="command-dialog-body"><pre><code>S6="$HOME/linux-lab/stage-6"
+S7="$HOME/linux-lab/stage-7"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+OUT="$S7/out-rpi4"
+EXT="$S7/external"
+KEY="$S6/ssh/id_ed25519"
+JOBS=2</code></pre><table class="command-parameter-table"><thead><tr><th>这一部分</th><th>作用</th></tr></thead><tbody><tr><td><code>S6 / S7</code></td><td>上一阶段与最终项目的路径；$HOME 为家目录。保留阶段 6 基线，阶段 7 在独立目录修改。</td></tr><tr><td><code>SRC / OUT / EXT</code></td><td>固定 Buildroot 源码、此次独立输出、项目外部树。三种职责不能混为一个目录。</td></tr><tr><td><code>KEY</code></td><td>沿用 6.6 的客户端私钥路径，仅保存在宿主。板子授权公钥随外部树保留，私钥不进入镜像和项目归档。</td></tr><tr><td><code>JOBS=2</code></td><td>后续 -j"$JOBS" 展开为 -j2，限制并行作业。</td></tr><tr><td><code>赋值与引号</code></td><td>等号两侧不能加空格，双引号内仍展开变量并保护路径。每个新宿主终端先执行本段，树莓派不继承这些普通变量。</td></tr></tbody></table></div></dialog><dialog aria-labelledby="7-2-out-0-title" class="command-dialog" id="7-2-out-0"><header class="command-dialog-header"><h2 id="7-2-out-0-title"><code>输出 · S6="$HOME/linux-lab/stage-6"</code></h2><button aria-label="关闭详细解释" class="command-dialog-close" type="button">×</button></header><div class="command-dialog-body"><pre><code>（没有输出）</code></pre><p>赋值不会创建目录或编译；只有后面的明确命令才产生对应操作。板上命令在树莓派执行，宿主命令在 Ubuntu 执行。</p></div></dialog><dialog aria-labelledby="7-2-cmd-1-title" class="command-dialog" id="7-2-cmd-1"><header class="command-dialog-header"><h2 id="7-2-cmd-1-title"><code>install -m 644 "$S7/files/sampler.c" "$EXT/package/sampler/src/sampler.c"
+install -m 755 "$S7/files/S99sampler" "$EXT/board/overlay/etc/init.d/S99sampler"</code></h2><button aria-label="关闭详细解释" class="command-dialog-close" type="button">×</button></header><div class="command-dialog-body"><pre><code>install -m 644 "$S7/files/sampler.c" "$EXT/package/sampler/src/sampler.c"
+install -m 755 "$S7/files/S99sampler" "$EXT/board/overlay/etc/init.d/S99sampler"</code></pre><table class="command-parameter-table"><thead><tr><th>这一部分</th><th>作用</th></tr></thead><tbody><tr><td><code>install -m 644</code></td><td>复制 C 源码并设所有者可读写、其他人可读。目标文件会覆盖，已在 7.1 另存阶段 6 输入。</td></tr><tr><td><code>install -m 755</code></td><td>复制启动脚本并给执行权限；所有者 rwx，其余 r-x。</td></tr><tr><td><code>sampler-v2.log</code></td><td>新服务使用新日志路径与 /run/sampler-v2.pid。旧 sampler.log 留给旧格式归档。</td></tr><tr><td><code>同名文件</code></td><td>这里是项目输入更新，不是直接在宿主 /usr/bin 安装程序，也不修改电脑的开机服务。</td></tr></tbody></table></div></dialog><dialog aria-labelledby="7-2-out-1-title" class="command-dialog" id="7-2-out-1"><header class="command-dialog-header"><h2 id="7-2-out-1-title"><code>输出 · install -m 644 "$S7/files/sampler.c" "$EXT/package/sampler/src/sampler.c"</code></h2><button aria-label="关闭详细解释" class="command-dialog-close" type="button">×</button></header><div class="command-dialog-body"><pre><code>成功时通常没有输出。</code></pre><p>更新源文件不会自动修改板上的程序。后面需要新输出构建、导出整盘镜像并重新烧录实验卡。重新部署前导出需要保留的旧日志。</p></div></dialog><dialog aria-labelledby="7-2-cmd-2-title" class="command-dialog" id="7-2-cmd-2"><header class="command-dialog-header"><h2 id="7-2-cmd-2-title"><code>test ! -e "$OUT" &amp;&amp; make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXT" BR2_DEFCONFIG="$EXT/board/rpi4_defconfig" defconfig
+make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXT" -j"$JOBS"</code></h2><button aria-label="关闭详细解释" class="command-dialog-close" type="button">×</button></header><div class="command-dialog-body"><pre><code>test ! -e "$OUT" &amp;&amp; make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXT" BR2_DEFCONFIG="$EXT/board/rpi4_defconfig" defconfig
+make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXT" -j"$JOBS"</code></pre><table class="command-parameter-table"><thead><tr><th>这一部分</th><th>作用</th></tr></thead><tbody><tr><td><code>test ! -e "$OUT" &amp;&amp;</code></td><td>仅新目录初始化。目录已有内容时先核对，不盲目继续下一条。</td></tr><tr><td><code>BR2_EXTERNAL / BR2_DEFCONFIG</code></td><td>使用阶段 7 的项目输入与其中保存的板级配置。</td></tr><tr><td><code>默认完整 make</code></td><td>新输出会重新构建工具链、内核和软件包，首次耗时较长，磁盘预算按之前课程准备。</td></tr><tr><td><code>已有候选再改源码</code></td><td>对已初始化的候选，执行 make … sampler-dirclean 再顶层 make 以同步 local 源；这不会替代最终新目录复现。</td></tr></tbody></table></div></dialog><dialog aria-labelledby="7-2-out-2-title" class="command-dialog" id="7-2-out-2"><header class="command-dialog-header"><h2 id="7-2-out-2-title"><code>输出 · test ! -e "$OUT" &amp;&amp; make -C "$SRC" O="$OUT" BR2_EXTERNAL="$EXT" BR2_DEFCONFIG="$EXT/board/rpi4_defconfig" defconfig</code></h2><button aria-label="关闭详细解释" class="command-dialog-close" type="button">×</button></header><div class="command-dialog-body"><pre><code>新的 .config 和完整构建日志，最终 images/sdcard.img 包含 sampler v2 与新服务脚本。</code></pre><p>部署沿用 6.3 导出和 6.4 烧录流程，把输出目录变量换为 OUT。保留阶段 6 的可恢复镜像。构建成功只能证明生成了文件，板上版本还需实际验证。</p></div></dialog><dialog aria-labelledby="7-2-cmd-3-title" class="command-dialog" id="7-2-cmd-3"><header class="command-dialog-header"><h2 id="7-2-cmd-3-title"><code>/usr/bin/sampler
+/usr/bin/sampler --once /tmp/stage7-once.log
+cat /tmp/stage7-once.log</code></h2><button aria-label="关闭详细解释" class="command-dialog-close" type="button">×</button></header><div class="command-dialog-body"><pre><code>/usr/bin/sampler
+/usr/bin/sampler --once /tmp/stage7-once.log
+cat /tmp/stage7-once.log</code></pre><table class="command-parameter-table"><thead><tr><th>这一部分</th><th>作用</th></tr></thead><tbody><tr><td><code>sampler 无参数</code></td><td>固定输出用于识别 v2 与模拟数据后端，不写日志。</td></tr><tr><td><code>--once LOGFILE</code></td><td>只追加一条，完成文件与父目录同步后报告 committed。使用独立 /tmp 测试文件，避免与后台业务日志混写。</td></tr><tr><td><code>run / seq / mono_ms</code></td><td>run 组合本次启动 ID、PID 和进程开始的单调时钟；seq 从本次进程的 0 开始；mono_ms 是单调时间毫秒。</td></tr><tr><td><code>重复执行</code></td><td>同一临时文件会追加多个不同 run 的 seq=0。启动 ID 与 PID 为本地运行信息，分享日志前按需要脱敏。</td></tr></tbody></table></div></dialog><dialog aria-labelledby="7-2-out-3-title" class="command-dialog" id="7-2-out-3"><header class="command-dialog-header"><h2 id="7-2-out-3-title"><code>输出 · /usr/bin/sampler</code></h2><button aria-label="关闭详细解释" class="command-dialog-close" type="button">×</button></header><div class="command-dialog-body"><pre><code>count=3 average=22.0 source=sim version=2
+committed seq=0
+run=11111111-2222-4333-8444-555555555555:420:10000 seq=0 mono_ms=10000 average=22.0 source=sim</code></pre><p>示例 UUID 与 PID 均为编写的占位。committed 表示代码检查的 write、fsync、close 与父目录同步均返回成功，不是实机突然断电测试结论。/tmp 在本板配置中的持久性以实际挂载为准，业务持久验证使用 /var/log。</p></div></dialog><dialog aria-labelledby="7-2-cmd-4-title" class="command-dialog" id="7-2-cmd-4"><header class="command-dialog-header"><h2 id="7-2-cmd-4-title"><code>PI_ADDR="请替换为树莓派实际局域网IP"
+ssh -i "$KEY" "root@$PI_ADDR" 'cat /var/log/sampler-v2.log' &gt; "$S7/records/sampler-v2.log"
+python3 "$S7/files/check-log.py" "$S7/records/sampler-v2.log"</code></h2><button aria-label="关闭详细解释" class="command-dialog-close" type="button">×</button></header><div class="command-dialog-body"><pre><code>PI_ADDR="请替换为树莓派实际局域网IP"
+ssh -i "$KEY" "root@$PI_ADDR" 'cat /var/log/sampler-v2.log' &gt; "$S7/records/sampler-v2.log"
+python3 "$S7/files/check-log.py" "$S7/records/sampler-v2.log"</code></pre><table class="command-parameter-table"><thead><tr><th>这一部分</th><th>作用</th></tr></thead><tbody><tr><td><code>PI_ADDR</code></td><td>改为实际局域网地址。沿用阶段 6 的客户端密钥，首次或身份变化时先通过串口核对主机指纹。</td></tr><tr><td><code>ssh … 单引号命令</code></td><td>在板上运行 cat，只把日志内容写到宿主标准输出。避免依赖 Dropbear 未必提供的 SFTP 子系统。</td></tr><tr><td><code>&gt; 本地路径</code></td><td>重定向发生在宿主，创建或截断本地快照文件，不改变板上日志。先确认 SSH 成功，再运行校验器。</td></tr><tr><td><code>check-log.py</code></td><td>用宿主 Python 读取整个 v2 日志，检查行格式、各 run 的 seq 连续性和单调时间。0 为通过，1 为内容问题，2 为文件不可读或空文件。</td></tr></tbody></table></div></dialog><dialog aria-labelledby="7-2-out-4-title" class="command-dialog" id="7-2-out-4"><header class="command-dialog-header"><h2 id="7-2-out-4-title"><code>输出 · PI_ADDR="请替换为树莓派实际局域网IP"</code></h2><button aria-label="关闭详细解释" class="command-dialog-close" type="button">×</button></header><div class="command-dialog-body"><pre><code>valid_records=12 runs=2 issues=0</code></pre><p>valid_records 是语法有效的行数，runs 是不同运行标识数，issues 是问题数。应导出完整文件而非 tail 节选，否则首个序号不是 0 会被提示。生产进程正在写时快照末尾可能恰好截到半行，可正常停止后重取再判断是否真的损坏。</p></div></dialog></body></html>

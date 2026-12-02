@@ -1,0 +1,54 @@
+# 6.4 独立实验卡首次启动
+# 分环境阅读清单，不要整段 bash 执行。
+# 6.3 构建成功，Windows 已拿到 rpi4-stage6.img。准备独立实验卡，原系统卡取下保留。本课只描述你手动执行的烧录步骤，不运行磁盘写入命令。
+
+# Ubuntu 宿主终端 · 每个新的 Ubuntu 宿主终端先准备变量。
+S6="$HOME/linux-lab/stage-6"
+SRC="$HOME/linux-lab/stage-4/buildroot-2025.02.20"
+PI_OUT="$S6/out-rpi4"
+EXT="$S6/external"
+JOBS=2
+# S6 / SRC：本阶段工作目录与沿用的固定版本 Buildroot 源码。$HOME 展开成家目录，在 WSL 的 Linux 文件系统内构建。
+# PI_OUT：树莓派 4B 的独立输出目录，与阶段 4、5 的 QEMU 输出分开。
+# EXT：本阶段新建的项目外部树，不复制 QEMU 专用 inittab、fstab 或 /dev/vdb 配置。
+# JOBS=2：后面的 -j"$JOBS" 允许两个构建作业。
+# 变量=值 / "$变量"：赋值时等号两侧不加空格，读取时加 $。双引号保护展开后的路径成为一个参数。赋值本身不创建目录；新宿主终端需重新执行本段。
+# 输出阅读：变量仅在当前 Shell 保存，既不会创建目录，也不会编译系统。树莓派和 Windows PowerShell 不会继承这些普通 Shell 变量。
+
+# Windows PowerShell · 在 Windows 核对复制后的镜像。
+Get-FileHash -Algorithm SHA256 'C:\Users\Public\Linux-Lab\rpi4-stage6.img'
+# Get-FileHash：PowerShell 计算指定普通文件的内容摘要，不写实验卡。
+# -Algorithm SHA256：明确采用与 Ubuntu sha256sum 相同的算法。
+# 单引号路径：将 Windows 文件路径按字面量作为参数，避免空格拆分。示例没有个人用户名。
+# 输出阅读：两侧摘要的十六进制字符应一致，大小写不影响比较。匹配说明复制出的内容一致，不代表镜像一定能在板上启动。文件路径可按自己导出位置修改。
+
+# 树莓派终端 · 首次登录后确认运行对象。
+tr -d '\000' < /proc/device-tree/model
+printf '\n'
+uname -m
+cat /proc/1/comm
+cat /proc/cmdline
+# model / uname -m：确认板型与 64 位内核。model 去 NUL 后补换行。
+# /proc/1/comm：PID 1 的进程名称，BusyBox init 常显示 init。
+# /proc/cmdline：读取实际内核参数，核对根分区与控制台。
+# 首次登录：默认教学使用 root，输入 6.3 本地设置的密码。密码输入通常不回显，不要在网页示例或截图中公开。
+# 输出阅读：只有板型、架构、PID 1 和参数对应，才说明你进入了预期 Buildroot 环境。若仍是原系统的命令、服务或桌面，先检查是否插错卡或启动了其他介质。
+
+# 树莓派终端 · 确认根与采集服务。
+mount
+/usr/bin/sampler
+tail -n 3 /var/log/sampler.log
+# mount：不带参数列当前挂载。根来源可能显示 /dev/root，结合 cmdline 与实际块设备判断。
+# sampler：不带参数执行，输出固定的模拟统计值。
+# tail -n 3：显示最后 3 行。先等待超过几个采样周期，再间隔 5～10 秒复读，确认新增。
+# rw：当前根可写。本阶段日志在根分区，重新烧录会覆盖这些记录。
+# 输出阅读：日志序号从 0 开始，运行久了不一定还能看到 0。新出现 sample=0 可能是服务重启，不能仅凭序号判断日志被清空。单次 sampler 通过与开机服务持续工作是两项不同验收。
+
+# 树莓派终端 · 正常关机后验证重启持久性。
+sync
+poweroff
+# sync：请求把文件系统缓冲的修改提交到存储，不会停止应用继续写入。
+# poweroff：请求 init 按关机流程停止服务并关闭系统。等待关机完成再拔电源或取卡。
+# 再上电：仍用同一实验卡启动，读取旧日志并等待新记录。不要重新烧录后再把记录缺失当作持久化失败。
+# 输出阅读：本项验证正常关机后的数据保存，不等于突然断电测试。树莓派关闭系统后部分指示灯或电源仍可能存在，应结合终端关机信息判断流程完成，避免在根文件系统还写入时取卡。
+
